@@ -1,3 +1,6 @@
+# FORK-BEGIN code-mode-bridge-health
+# health: allow FILE_LINES -- private fork fence for code_execution.extra_allowed_tools (requirement code-mode-bridge); the fork cannot split this upstream file to offset the growth
+# FORK-END code-mode-bridge-health
 """Default configuration data for Hermes Agent: DEFAULT_CONFIG and OPTIONAL_ENV_VARS.
 
 Pure-data leaf module — must not import from hermes_cli.config. Comments are the user-facing
@@ -1936,6 +1939,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # rebound per cell — that runtime boundary is the cross-cell enforcement.
         "kernel_idle_timeout": 1800,
         "max_session_kernels": 4,
+# FORK-BEGIN code-mode-bridge-config
+        # Opt-in Tool Search helpers for the local kernel. Eligible names: "tool_search",
+        # "tool_describe", "tool_call"; each also needs that bridge tool in the session itself.
+        # Anything else (or a non-list) is ignored with a warning. Remote backends ignore it.
+        "extra_allowed_tools": [],
+# FORK-END code-mode-bridge-config
     },
     # Tool Search replaces deferred tools in the model-facing array with the
     # tool_search / tool_describe / tool_call bridges and surfaces them on demand.

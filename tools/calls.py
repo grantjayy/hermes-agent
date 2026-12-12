@@ -13,6 +13,11 @@ import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict
+# FORK-BEGIN code-mode-bridge-scope-import
+import itertools
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+# FORK-END code-mode-bridge-scope-import
 from typing import Any, Optional
 
 from tools import context as tool_context, schemas
@@ -47,6 +52,66 @@ logger = logging.getLogger(__name__)
 
 _post_tool_call_hook_suppressed: ContextVar[bool] = ContextVar("post_tool_call_hook_suppressed", default=False)
 _validate_deferred_after_revival: ContextVar[bool] = ContextVar("validate_deferred_after_revival", default=False)
+# FORK-BEGIN code-mode-bridge-scope
+
+
+@dataclass(frozen=True)
+class SandboxBridgeScope:
+    """The toolset grant and call identity of the execute_code call whose cell is running."""
+    enabled_toolsets: Optional[tuple[str, ...]]
+    disabled_toolsets: Optional[tuple[str, ...]]
+    cell_call_id: Optional[str]
+    api_request_id: Optional[str]
+    # Numbers this cell's helper calls: each gets the child id ``<cell call id>#<n>``.
+    helper_calls: Iterator[int] = field(default_factory=lambda: itertools.count(1), compare=False)
+
+
+# Bound around one execute_code call. The session kernel's CellAuthority copies this context at cell
+# start, so a Tool Search helper called from Python reads the same catalog as the session's own bridge
+# instead of the unscoped registry that a call without toolsets would get.
+_sandbox_bridge_scope: ContextVar[Optional[SandboxBridgeScope]] = ContextVar("sandbox_bridge_scope", default=None)
+
+
+def sandbox_bridge_scope() -> Optional[SandboxBridgeScope]:
+    return _sandbox_bridge_scope.get()
+
+
+@contextmanager
+def _bound_sandbox_bridge_scope(function_name: str, enabled_tools: Optional[list[str]],
+                                enabled_toolsets: Optional[list[str]], disabled_toolsets: Optional[list[str]],
+                                ids: CallIds):
+    """Record the caller's scope for an execute_code call that named its session's tools; any other
+    call (or one relying on the process-wide tool list) records nothing, and no helper is admitted."""
+    if function_name != "execute_code" or enabled_tools is None:
+        yield
+        return
+    token = _sandbox_bridge_scope.set(SandboxBridgeScope(
+        tuple(enabled_toolsets) if enabled_toolsets is not None else None,
+        tuple(disabled_toolsets) if disabled_toolsets is not None else None,
+        ids.tool_call_id or None, ids.api_request_id or None))
+    try:
+        yield
+    finally:
+        _sandbox_bridge_scope.reset(token)
+
+
+def sandbox_bridge_kwargs(tool_name: str) -> dict[str, Any]:
+    """Scope and identity for one nested call from an execute_code cell. A bridge helper gets the
+    calling session's toolsets, the outer API request id and a child call id under the cell's call id,
+    or an empty grant (nothing found, nothing callable) when no scope was recorded; every other
+    sandbox tool gets nothing, exactly as before."""
+    from tools.deferral import is_bridge_tool  # health: allow PLC0415 -- keep deferral lazy on direct calls
+    if not is_bridge_tool(tool_name):
+        return {}
+    scope = _sandbox_bridge_scope.get()
+    if scope is None:
+        return {"enabled_toolsets": []}
+    child = next(scope.helper_calls)
+    return {"enabled_toolsets": list(scope.enabled_toolsets) if scope.enabled_toolsets is not None else None,
+            "disabled_toolsets": list(scope.disabled_toolsets) if scope.disabled_toolsets is not None else None,
+            "tool_call_id": f"{scope.cell_call_id}#{child}" if scope.cell_call_id else None,
+            "api_request_id": scope.api_request_id}
+# FORK-END code-mode-bridge-scope
 
 
 @contextmanager
@@ -360,7 +425,10 @@ def _execute_tool(function_name: str, function_args: dict[str, Any], original_ar
         return device_dispatch(function_name, next_args, dispatch_kwargs, ids.tool_call_id,
                                lambda args, kwargs: registry.dispatch(function_name, args, **kwargs))
 
-    with _approval_observability(ids):
+# FORK-BEGIN code-mode-bridge-scope-bind
+    with _approval_observability(ids), _bound_sandbox_bridge_scope(function_name, enabled_tools,
+                                                                   enabled_toolsets, disabled_toolsets, ids):
+# FORK-END code-mode-bridge-scope-bind
         if skip_tool_execution_middleware:
             return _dispatch(function_args)
         from hermes_cli.middleware import run_tool_execution_middleware

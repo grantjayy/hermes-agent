@@ -14,6 +14,9 @@ import shlex
 import socket
 import threading
 import time
+# FORK-BEGIN code-mode-bridge-helper-import
+from typing import Any
+# FORK-END code-mode-bridge-helper-import
 
 from agent.session_worktrees import note_nested_tool_call
 from agent.thread_scoped_output import thread_scoped_silence
@@ -31,9 +34,37 @@ _TERMINAL_BLOCKED_PARAMS = {"background", "pty", "notify", "notify_on_complete",
 def dispatch_sandbox_call(tool_name: str, tool_args: dict, task_id: str, **identity) -> str:
     """Run one tool call a sandbox script made, then record it like the same call made directly."""
     with programmatic_file_read():
-        result = tool_calls.handle_function_call(tool_name, tool_args, task_id=task_id, **identity)
+# FORK-BEGIN code-mode-bridge-dispatch
+        if bridge := tool_calls.sandbox_bridge_kwargs(tool_name):
+            result = _dispatch_bridge_helper(tool_name, tool_args, task_id, {**identity, **bridge})
+        else:
+            result = tool_calls.handle_function_call(tool_name, tool_args, task_id=task_id, **identity)
+# FORK-END code-mode-bridge-dispatch
     note_nested_tool_call(tool_name, tool_args, task_id, result)
     return result
+# FORK-BEGIN code-mode-bridge-helper
+
+
+def _dispatch_bridge_helper(tool_name: str, tool_args: dict, task_id: str, call_kwargs: dict[str, Any]) -> str:
+    """One Tool Search helper call from a local cell, made like the same call from the model: its own
+    post_tool_call under its child call id (the agent loop suppresses inner post hooks while it runs
+    execute_code, and reports only execute_code itself).
+
+    The turn's tool-loop guard sees the cell as one execute_code call, as for the seven stock tools and
+    upstream PR 162401; calls inside a cell are bounded by the cell's max_tool_calls budget (counted in
+    _handle_rpc_request) and pass the real tool's hooks, middleware and approvals in
+    handle_function_call. So a script can repeat a call more times than the guard allows directly."""
+    with tool_calls.suppress_post_tool_call_hook(False):
+        result = tool_calls.handle_function_call(tool_name, tool_args, task_id=task_id, **call_kwargs)
+    if isinstance(result, str):
+        return result
+    # A registry handler may return the native multimodal envelope (an MCP image on an image-capable
+    # route); the RPC wire carries only JSON text, and sending the dict killed the RPC thread, so the
+    # cell timed out and lost its kernel. Refuse it explicitly instead; the kernel keeps its state.
+    return tool_error(f"{tool_name} got an image result (a native multimodal tool result), which "
+                      "execute_code cannot return to a script. Call that tool with the top-level "
+                      "tool_call instead of from Python.")
+# FORK-END code-mode-bridge-helper
 
 
 def _default_dispatch(task_id, session_id=None, turn_id=None, conversation_id=None):

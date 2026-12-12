@@ -142,7 +142,14 @@ def get_tool_definitions(enabled_toolsets: Optional[list[str]] = None, disabled_
         _last_resolved_tool_names = [t["function"]["name"] for t in cached]
     # Always a shallow copy: run_agent appends memory/LCM schemas to its list; a
     # shared list would accumulate duplicate names (HTTP 400 from DeepSeek/Kimi/MiMo).
-    return list(cached)
+# FORK-BEGIN code-mode-bridge-cache
+    # The key above does not carry the terminal backend, but whether execute_code lists the Tool
+    # Search helpers depends on it (local kernel only), so a memoized list is fitted to this caller's.
+    # health: allow PLC0415 -- lazy like _rewrite_execute_code: a module-top import would register execute_code ahead of discovery order
+    from tools.code_execution_tool import with_execute_code_bridge_docs
+    return with_execute_code_bridge_docs(list(cached), lambda: {t["function"]["name"] for t in get_tool_definitions(
+        enabled_toolsets, disabled_toolsets, quiet_mode=True, skip_tool_search_assembly=True)})
+# FORK-END code-mode-bridge-cache
 
 
 def _tool_defs_cache_key(
@@ -368,6 +375,12 @@ def _compute_tool_definitions(enabled_toolsets: Optional[list[str]] = None, disa
         ts_cfg = _load_ts_config()
         if not skip_tool_search_assembly and ts_cfg.enabled != "off":
             assembly = assemble_tool_defs(filtered_tools, context_length=_resolve_active_context_length(), config=ts_cfg)
+# FORK-BEGIN code-mode-bridge-schema
+            # health: allow PLC0415 -- lazy like _rewrite_execute_code: a module-top import would register execute_code ahead of discovery order
+            from tools.code_execution_tool import with_execute_code_bridge_docs
+            pre_assembly_names = {t["function"]["name"] for t in filtered_tools}
+            assembly.tool_defs = with_execute_code_bridge_docs(assembly.tool_defs, lambda: pre_assembly_names)
+# FORK-END code-mode-bridge-schema
             if assembly.activated and not quiet_mode:
                 print(f"🔎 Tool Search (tier {assembly.tier}): {assembly.deferred_count} "
                       f"MCP/plugin tools deferred (~{assembly.deferred_tokens} tokens) behind "
