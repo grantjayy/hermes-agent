@@ -798,14 +798,10 @@ def test_plugin_manifest_rejects_wrong_missing_duplicate_and_aliased_entries(
 
 
 def staged_suite_fixture(repo, tmp_path):
-    """Harness, Parakeet, query (with its nested eval) and a plain repository."""
+    """Parakeet, query (with its nested eval) and a plain repository."""
     root, _ = repo
     pythons = tmp_path / "pythons"
     repositories = {
-        "hermes-coding-harnesses": {
-            "tests/conftest.py": suite_options("--gjc-sdk-root", "--gjc-evidence-directory"),
-            "tests/test_harness_suite.py": RECORDING_SUITE,
-        },
         "hermes-parakeet-transcription": {
             "tests/conftest.py": suite_options(
                 "--parakeet-resources", "--parakeet-receipt", "--parakeet-runtime-python"
@@ -825,7 +821,7 @@ def staged_suite_fixture(repo, tmp_path):
         entries[name] = [checkout, git(checkout, "rev-parse", "HEAD"), interpreter(pythons, name)]
     plugin_gate(root, records)
     resources = tmp_path / "resources"
-    (resources / "gjc-sdk").mkdir(parents=True)
+    resources.mkdir()
     return records, entries, resources
 
 
@@ -859,9 +855,6 @@ def test_every_staged_suite_runs_through_the_canonical_runner(repo, tmp_path):
         assert git(checkout, "rev-parse", "HEAD") == ref
     flags = {key: {arg.split("=", 1)[0]: arg.split("=", 1)[1] for arg in args if "=" in arg}
              for key, args in seen.items()}
-    harness = flags[("hermes-coding-harnesses", "tests/test_harness_suite.py")]
-    assert harness["--gjc-sdk-root"] == str(resources / "gjc-sdk")
-    assert Path(harness["--gjc-evidence-directory"]).is_dir()
     parakeet = flags[("hermes-parakeet-transcription", "tests/test_parakeet_suite.py")]
     assert parakeet["--parakeet-resources"] == str(resources)
     assert parakeet["--parakeet-runtime-python"] == str(entries["hermes-parakeet-transcription"][2])
@@ -870,8 +863,8 @@ def test_every_staged_suite_runs_through_the_canonical_runner(repo, tmp_path):
     assert nested["--confcutdir"].endswith("hermes-query-expansion/evals/query-expansion/tests")
     for key in (("hermes-query-expansion", "tests/test_query_suite.py"),
                 ("hermes-plain", "tests/test_plain_suite.py")):
-        assert not {"--confcutdir", "--gjc-sdk-root", "--parakeet-resources"} & set(flags[key])
-    assert len(seen) == 5
+        assert not {"--confcutdir", "--parakeet-resources"} & set(flags[key])
+    assert len(seen) == 4
 
 
 # A receipt-forging wrapper: it answers the isolated provenance probe with real Python,
@@ -1153,10 +1146,9 @@ def test_any_staged_suite_failure_prevents_release(repo, tmp_path, failure):
         assert report["structural_ok"] is False
     else:
         assert report["test_exit"] != 0
-        for name in ("hermes-coding-harnesses", "hermes-parakeet-transcription"):
-            assert statuses[name] == "failed"
-            (call,) = report["plugin_tests"][name]["invocations"]
-            assert "--fork-resource-root" in call["reason"] and "argv" not in call
+        assert statuses["hermes-parakeet-transcription"] == "failed"
+        (call,) = report["plugin_tests"]["hermes-parakeet-transcription"]["invocations"]
+        assert "--fork-resource-root" in call["reason"] and "argv" not in call
         assert statuses["hermes-plain"] == statuses["hermes-query-expansion"] == "passed"
 
 

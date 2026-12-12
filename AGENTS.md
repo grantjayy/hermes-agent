@@ -61,11 +61,11 @@ If it tests only upstream behavior, report it to the maintainer as a candidate f
 - Before you merge, run the gate with a disposable `HOME` and `HERMES_HOME`:
   `python scripts/fork_verify.py foundation --reviewed-ref <sha> --fork-plugins <manifest.json> --fork-receipt-directory <dir> --fork-resource-root <dir> --test-file-timeout 900`.
   The manifest names a checkout, a full ref and a test interpreter for every ledger plugin.
-  The resource directory holds `gjc-sdk/` (the coding-harness SDK) and the Parakeet test inputs `speech-0.wav`, `speech-1.wav`, `multi.wav` and `model/`.
+  The resource directory holds the Parakeet test inputs `speech-0.wav`, `speech-1.wav`, `multi.wav` and `model/`.
   The command passes when it exits 0 with `structural_ok: true` and `test_exit: 0`.
 - A release runs `release` with the same options plus `--fork-plugin-config <file>`, a disposable JSON file that enables every ledger plugin.
 - The gate runs `tests/forked/meta/` and the protected tests, never the full suite.
-- Three ledger plugins are private, so the gate needs the maintainer's checkouts of all ledger plugins.
+- Two ledger plugins are private, so the gate needs the maintainer's checkouts of all ledger plugins.
   A contributor runs the structure check and the test files under `tests/forked/meta/` that stage no plugin, named one by one.
   `docs/private-fork/FORK-CONTRACT.md` gives both commands.
 <!-- FORK-END foundation -->

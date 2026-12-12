@@ -204,21 +204,6 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         from agent.subagent_lifecycle import SubagentLifecycleService, get_active_subagent_parent
         return SubagentLifecycleService(get_active_subagent_parent)
 
-# FORK-BEGIN harnesses
-    from typing import TYPE_CHECKING
-    if TYPE_CHECKING:
-        from hermes_cli.plugin_caller import PluginCaller
-
-    @property
-    def caller(self) -> "PluginCaller | None":
-        """Immutable native profile/session/worker/call facts, or None when unbound.
-
-        Read during a handler invocation. This does not change handler kwargs or
-        grant authority to model-provided identifiers. See plugin_caller.py.
-        """
-        from hermes_cli.plugin_caller import current_plugin_caller
-        return current_plugin_caller(self._manager.scope_key)
-# FORK-END harnesses
     @cached_property
     def delegation_backends(self) -> Any:
         """``agent.delegation_backends.DelegationBackends``: list delegation backends and save one, optionally
