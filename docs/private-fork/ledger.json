@@ -933,6 +933,7 @@
     "scripts/run_tests_parallel.py#foundation-scratch-retry-attempt": "            file, pytest_args, repo_root, file_timeout\n",
     "scripts/run_tests_parallel.py#foundation-scratch-worker-root": "    temproot = tempfile.mkdtemp(prefix=\"r-\", dir=_runner_scratch_root())\n",
     "scripts/run_tests_parallel.py#foundation-scratch-worker-launch": "    proc, pgid = start_pytest(file, pytest_args, repo_root, env, _runner_scratch_root())\n",
+    "scripts/run_tests_parallel.py#foundation-scratch-dispatch": "                fut = pool.submit(_run_one_file, file, unit_args, repo_root, timeout, args.file_retries)\n",
     "scripts/run_tests_parallel.py#foundation-scratch-dispatch-mode": "    if getattr(args, \"pooled\", False) and len(files) > 1:\n",
     "scripts/run_tests_parallel.py#foundation-scratch-cleanup": "    _sweep_killed_run_roots(_runner_scratch_root())\n",
     "tools/builtin/files/tool.py#local-file-speed": "    file_ops = ShellFileOperations(terminal_env)\n",
