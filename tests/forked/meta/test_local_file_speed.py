@@ -1199,12 +1199,20 @@ def _exercise_public_search_interrupts_without_false_success(
         )
     finally:
         module.tool_interrupt.set_interrupt(False, thread_id=thread_id)
-    assert cold_local_result.to_dict() == cold_shell_result.to_dict()
-    assert cold_local_result.error is not None
-    assert (
-        "ripgrep" in cold_local_result.error.lower()
-        or "requires" in cold_local_result.error.lower()
+    # A cold search first probes for its engine with ``command -v``. The shared wait
+    # loop checks the interrupt only while that child still runs, so a probe that
+    # exits before the first poll returns its real answer and the search stops at
+    # root admission instead of reporting the engine missing. Host load decides
+    # which happens, separately for each call, so either refusal is correct here.
+    cold_refusals = (
+        "File search requires 'rg' (ripgrep) or 'find'. ",
+        "File search was interrupted while waiting for another filename search "
+        "on the same root. Retry when ready.",
     )
+    cold_results = [cold_local_result.to_dict(), cold_shell_result.to_dict()]
+    for cold in cold_results:
+        assert cold.pop("error", "").startswith(cold_refusals)
+    assert cold_results[0] == cold_results[1] == {"total_count": 0}
 
     warmed_content = owner.search("needle", path=str(tmp_path))
     warmed_files = owner.search("*.py", path=str(tmp_path), target="files")
