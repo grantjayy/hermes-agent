@@ -772,6 +772,12 @@ def build_session_key(
     # in-thread follow-ups byte-match. A real thread_id always wins. DMs use thread_id only.
     thread_id = source.thread_id or (None if is_dm else source.prospective_thread_id)
     chat_type_slot = "thread" if thread_id and not source.thread_id else source.chat_type
+# FORK-BEGIN session-routing
+    # Delivery may name the parent channel; identity belongs to the actual thread.
+    if source.platform == Platform.DISCORD and thread_id and not is_dm:
+        chat_id = thread_id
+        chat_type_slot = "thread"
+# FORK-END session-routing
     if is_dm:
         # No chat_id: fall back to the sender id before the bare per-platform sink, or every
         # chat_id-less DM shares one agent.

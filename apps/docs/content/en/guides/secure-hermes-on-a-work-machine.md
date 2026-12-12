@@ -23,6 +23,10 @@ Fresh install, no configuration — these protections are active:
 **File writes to sensitive paths are blocked.** The `write_file` and `patch` tools cannot touch OS credential stores (`~/.ssh/`, `~/.aws/`, `~/.kube/`, `/etc/sudoers`, `~/.netrc`), Hermes credential stores (`auth.json`, `.env`, pairing data), or project secret files (`.env`, `.env.local`, `.envrc`) anywhere on disk. Blocked writes return an error immediately — there is no approval prompt and no way to override from the chat UI.
 
 **Secrets are redacted from output.** `security.redact_secrets` is on by default: patterns that look like API keys, tokens, and passwords in tool output are redacted before they enter the conversation context and logs.
+<!-- FORK-BEGIN redact-phones-toggle-docs -->
+
+**Phone numbers are masked too.** The same redactor masks E.164 phone numbers (`+16235551234` becomes `+162****1234`). Set `security.redact_phones: false` to show full phone numbers while keys and tokens stay masked. The setting is read once at startup, so in a multi-profile gateway the launch profile's value applies to every profile it serves.
+<!-- FORK-END redact-phones-toggle-docs -->
 
 **Your data goes only where you point it.** API calls go **only to the LLM provider you configure**. Hermes Agent does not collect telemetry, usage data, or analytics. Your conversations, memory, and skills are stored locally in `~/.hermes/`. See the [FAQ](../reference/faq.md#is-my-data-sent-anywhere).
 

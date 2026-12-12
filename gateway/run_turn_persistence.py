@@ -283,6 +283,15 @@ class GatewayTurnPersistenceMixin:
             return ""
         try:
             from gateway.runtime_footer import build_footer_line as _bfl
+# FORK-BEGIN discord-conversations-footer-effort
+            # Footer model reads `<model>:<effort>` using the same session > per-model > global
+            # resolution the turn itself used; provider-default reasoning adds no suffix.
+            _effort_cfg = self._resolve_session_reasoning_config(source=source, model=agent_result.get("model") or "")
+            if agent_result.get("model") and _effort_cfg:
+                _effort = "none" if _effort_cfg.get("enabled") is False else _effort_cfg.get("effort")
+                if _effort:
+                    agent_result = {**agent_result, "model": f"{agent_result['model']}:{_effort}"}
+# FORK-END discord-conversations-footer-effort
             return _bfl(
                 user_config=_load_gateway_config(),
                 platform_key=_platform_config_key(source.platform), model=agent_result.get("model"),

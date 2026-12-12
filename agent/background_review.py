@@ -494,8 +494,19 @@ _LESSON_LAYER_BLOCK = (
     "  • Not a duplicate of what the environment already teaches: repo AGENTS.md files, tool schema "
     "descriptions, and other always-loaded context. A skill carries the WORKFLOW and the pitfalls; "
     "it does not restate the codebase map or a tool's parameter list.\n"
-    "  • Always-on rules (standing user preferences, gates that apply to every instance of the "
-    "task) live in SKILL.md itself, whole. references/ is for depth that is only needed sometimes: "
+# FORK-BEGIN skill-review-lesson-policy-lesson-layer
+    "  • Where a lesson goes. SKILL.md holds the rules that apply to every run of the task: the "
+    "procedure, standing user preferences, and gates, each stated whole. A topical "
+    "references/<topic>.md file holds (a) deeper context on one topic that would make SKILL.md "
+    "long, such as a recipe, a decision table or a provider quirk, or (b) what a run taught that "
+    "the skill did not say: the run left the plan, hit a hangup, or showed how a system really "
+    "works. Write (b) as the lesson and its fix, merged into the topic file, not as the story of "
+    "the run. A run that followed its skill and went as expected writes nothing. Never write a "
+    "log of the steps a run took ('did X, then Y'): the skill already describes the normal run. "
+    "Before any write, ask: would the next run do something differently because of this text? "
+    "If not, write nothing. "
+    "references/ is for depth that is only needed sometimes: "
+# FORK-END skill-review-lesson-policy-lesson-layer
     "a decision table, a recipe, a domain note — each file topical and reusable, never "
     "'<date>-<incident>.md'. Prefer extending an existing references/ file over creating one; "
     "a skill with dozens of one-off references is the failure shape, not the goal.\n"
@@ -530,9 +541,11 @@ _DO_NOT_CAPTURE_BLOCK = (
 )
 
 _SKILL_REVIEW_PROMPT = (
-    "Review the conversation above and update the skill library. Be ACTIVE — most sessions produce "
-    "at least one skill update, even if small. A pass that does nothing is a missed learning "
-    "opportunity, not a neutral outcome.\n\n"
+# FORK-BEGIN skill-review-lesson-policy-skill-open
+    "Review the conversation above and update the skill library only when the session taught "
+    "something that changes how the next run goes. A session that followed its skills without a "
+    "correction, a deviation, or a new technique produces no update.\n\n"
+# FORK-END skill-review-lesson-policy-skill-open
     "Target shape of the library: CLASS-LEVEL skills, each with a SKILL.md of always-on rules and a "
     "small `references/` set of topical depth. Not a flat list of narrow one-session skills, and "
     "not an umbrella hoarding a references/ file per session. This shapes HOW you update, not "
@@ -597,17 +610,20 @@ _SKILL_REVIEW_PROMPT = (
     "If you notice two existing skills that overlap, note it in your reply — the background "
     "curator handles consolidation at scale. Never delete a skill here.\n\n"
     "Do NOT capture" + _DO_NOT_CAPTURE_BLOCK +
-    "'Nothing to save.' is a real option but should NOT be the default. If the session ran "
-    "smoothly with no corrections and produced no new technique, just say 'Nothing to save.' and "
-    "stop. Otherwise, act."
+# FORK-BEGIN skill-review-lesson-policy-skill-close
+    "If the session ran as its skills describe, with no correction, deviation, or new technique, "
+    "say 'Nothing to save.' and stop. Otherwise, act."
+# FORK-END skill-review-lesson-policy-skill-close
 )
 
 _COMBINED_REVIEW_PROMPT = (
     "Review the conversation above and update two things:\n\n"
     "**Memory**: " + _MEMORY_ROUTING_BLOCK +
-    "**Skills**: how to do this class of task. Be ACTIVE — most sessions produce at least one "
-    "skill update. A pass that does nothing is a missed learning opportunity, not a neutral "
-    "outcome.\n\n"
+# FORK-BEGIN skill-review-lesson-policy-combined-open
+    "**Skills**: how to do this class of task. Update a skill only when the session taught "
+    "something that changes how the next run goes. A session that followed its skills without a "
+    "correction, a deviation, or a new technique produces no skill update.\n\n"
+# FORK-END skill-review-lesson-policy-combined-open
     "Target shape of the skill library: CLASS-LEVEL skills with a SKILL.md of always-on rules and a "
     "small `references/` set of topical depth — not narrow one-session skills, and not an umbrella "
     "hoarding a references/ file per session.\n\n" + _LESSON_LAYER_BLOCK +
@@ -1231,7 +1247,13 @@ def _review_tool_whitelist(
     # act on the memory tool's "consolidate now" hint and delete entries no one reviewed.
     memory_on = review_agent._memory_enabled or review_agent._user_profile_enabled
     review_toolsets = ["memory", "skills"] if memory_on and review_memory else ["skills"]
-    whitelist = {t["function"]["name"] for t in get_tool_definitions(enabled_toolsets=review_toolsets, quiet_mode=True)}
+# FORK-BEGIN deferred-skill-review-whitelist
+    whitelist = {t["function"]["name"] for t in get_tool_definitions(
+        enabled_toolsets=review_toolsets, quiet_mode=True)}
+    # Keep bridge lookup names while admitting the underlying deferred skill operations.
+    whitelist |= {t["function"]["name"] for t in get_tool_definitions(
+        enabled_toolsets=review_toolsets, quiet_mode=True, skip_tool_search_assembly=True)}
+# FORK-END deferred-skill-review-whitelist
     # Read-only file tools: denying read_file/search_files caused a per-review denial storm that
     # starved the loop (read_file also registers the read with the read-before-write guard).
     # Write tools stay denied — autonomous maintenance goes through skill_manage's validation.

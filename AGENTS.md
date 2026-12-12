@@ -1,4 +1,74 @@
 # Hermes Agent - Development Guide
+<!-- FORK-BEGIN foundation -->
+## Fork rules (read first)
+
+This repository is Hermes Agent Oren, a fork of upstream Hermes (`NousResearch/hermes-agent`).
+The maintainer merges upstream `main` into it often. Every fork line in core makes those merges harder.
+A fork that carries too much custom core code becomes impossible to merge, so keep the owned delta small.
+
+### Ask these questions before you build
+
+1. Do we need this at all? If the answer is unclear, ask the maintainer before you build.
+2. Does upstream Hermes already do this, or nearly this? If yes, use upstream.
+3. Can it be simpler? Choose the smallest change that solves the real problem.
+4. Can we delete something instead? Removing a part beats adding one.
+5. Before a build, list what we keep, what we retire, and why.
+
+### Where a change goes, in order of preference
+
+1. Configuration or an existing Hermes feature.
+2. A skill.
+3. A plugin in its own repository, using upstream hooks and plugin interfaces.
+4. Hermes core, only when the feature is needed and no extension point exists.
+
+If a plugin needs a hook that core does not have, prefer an upstream pull request that adds a general hook.
+Do not add a fork-only core patch for it.
+
+If upstream later builds the same thing as a fork feature, take upstream and retire ours.
+Never stitch upstream and fork code into a hybrid that is worse than either side.
+
+### Plugin repositories
+
+Fork plugins are standalone repositories, not packages in this repository's `plugins/`.
+Each has its own history, tests and pinned ref.
+`docs/private-fork/ledger.json` (`external`) lists each plugin repository, its base commit and its owned files.
+Extend an existing plugin before you create a new one.
+
+### Upstream changes that can replace fork code
+
+Each upstream merge can bring changes that matter to the fork: new plugin hooks, new `PluginContext` methods, and upstream edits to files that the fork also changes.
+These items are information, not work orders.
+Most merges contain nothing that replaces fork code, and "no change" is the expected result.
+A replacement is worth proposing only when the upstream change covers the same outcome that the ledger requirement names, with less fork code.
+Propose a replacement to the maintainer before you make it. Do not make one to reduce the fork size alone.
+
+When a fork test breaks in a merge, repair it if it protects a ledger requirement.
+If it tests only upstream behavior, report it to the maintainer as a candidate for deletion.
+
+### When a core change is unavoidable
+
+- Wrap each fork region in `FORK-BEGIN <id>` / `FORK-END <id>` markers.
+- Register the owner in `docs/private-fork/ledger.json`, and add or extend a protected test in `tests/forked/meta/`.
+- A new or changed requirement in `docs/private-fork/requirements.json` needs the maintainer's review of a new commit. Regenerate `docs/private-fork/feature-inventory.md` after it.
+- Read `docs/private-fork/FORK-CONTRACT.md` for the verifier rules.
+
+### Run the fork checks
+
+`scripts/fork_verify.py` checks that every difference from upstream has a named owner and a protected test.
+`--reviewed-ref` is the full SHA of the reviewed commit that holds the current `requirements.json`.
+
+- Regenerate the inventory: `python scripts/fork_verify.py inventory --reviewed-ref <sha>`.
+- Before you merge, run the gate with a disposable `HOME` and `HERMES_HOME`:
+  `python scripts/fork_verify.py foundation --reviewed-ref <sha> --fork-plugins <manifest.json> --fork-receipt-directory <dir> --fork-resource-root <dir> --test-file-timeout 900`.
+  The manifest names a checkout, a full ref and a test interpreter for every ledger plugin.
+  The resource directory holds `gjc-sdk/` (the coding-harness SDK) and the Parakeet test inputs `speech-0.wav`, `speech-1.wav`, `multi.wav` and `model/`.
+  The command passes when it exits 0 with `structural_ok: true` and `test_exit: 0`.
+- A release runs `release` with the same options plus `--fork-plugin-config <file>`, a disposable JSON file that enables every ledger plugin.
+- The gate runs `tests/forked/meta/` and the protected tests, never the full suite.
+- Three ledger plugins are private, so the gate needs the maintainer's checkouts of all ledger plugins.
+  A contributor runs the structure check and the test files under `tests/forked/meta/` that stage no plugin, named one by one.
+  `docs/private-fork/FORK-CONTRACT.md` gives both commands.
+<!-- FORK-END foundation -->
 
 This root file is a hub: what applies everywhere, then a routing table. Each area's `AGENTS.md`
 loads automatically when you work in that directory; read it before editing there.

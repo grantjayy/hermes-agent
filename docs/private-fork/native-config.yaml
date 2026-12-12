@@ -1,0 +1,21 @@
+# FORK-FILE operational-policy
+# Example only: never automatically installed. Not a complete deployment config.
+# Trust roots require a separately approved project selection; none is granted here.
+timezone: UTC
+skills:
+  trusted_project_dirs: []
+  disabled: []
+curator:
+  enabled: false
+auxiliary:
+  background_review:
+    enabled: false
+approvals:
+  mode: manual
+  cron_mode: deny
+  single_query_mode: deny
+  unattended_mode: deny
+browser:
+  use_real_profile: false
+  allow_private_urls: false
+# Explicit /refine and manual curator commands remain available.

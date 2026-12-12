@@ -18,12 +18,11 @@ logger = logging.getLogger(__name__)
 
 # Same filenames as prompt_builder.py, in priority order (first match wins per dir).
 _HINT_FILENAMES = ["AGENTS.override.md", "AGENTS.md", "agents.md", "CLAUDE.md", "claude.md", ".cursorrules"]
-# Per-file ceiling for on-demand subdirectory hints. 32 KiB matches Codex's `project_doc_max_bytes` default
-# (Claude Code and Cursor apply none); it is a guard against a stray huge CLAUDE.md in a vendored tree, not a
-# target — keep area AGENTS.md files well under it (~8k) because this text lands in a tool result on the first
-# touch of that directory. Over the ceiling: head+tail kept, marker with the path so the agent can read_file it,
-# and a WARNING in the log (the old 8k silent tail-chop cut apps/desktop/AGENTS.md for months unnoticed).
-_MAX_HINT_CHARS = 32_000
+# FORK-BEGIN full-instructions
+# Match the native default aggregate tool-result budget (tools/budget_config.py).
+# Smaller model-derived budgets and real context capacity still apply after discovery.
+_MAX_HINT_CHARS = 200_000
+# FORK-END full-instructions
 _PATH_ARG_KEYS = {"path", "file_path", "workdir"}
 _COMMAND_TOOLS = {"terminal"}
 _MAX_ANCESTOR_WALK = 5  # ancestor levels walked per path — bounds deep-path scans

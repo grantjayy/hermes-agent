@@ -510,6 +510,14 @@ class HermesACPAgent(SlashCommandsMixin, acp.Agent):
             )
             agent.valid_tool_names = {tool["function"]["name"] for tool in agent.tools or []}
             inject_memory_provider_tools(agent)
+# FORK-BEGIN provider-tool-deferral
+            from tools.deferral import defer_post_build_tools, post_build_tool_sources
+            agent.tools, agent._deferred_post_build_tools = defer_post_build_tools(
+                agent.tools or [], enabled_toolsets=agent.enabled_toolsets,
+                disabled_toolsets=getattr(agent, "disabled_toolsets", None),
+                sources=post_build_tool_sources(agent, getattr(agent, "_context_engine_tool_names", None) or ()))
+            agent.valid_tool_names = {tool["function"]["name"] for tool in agent.tools or []}
+# FORK-END provider-tool-deferral
             if callable(invalidate := getattr(agent, "_invalidate_system_prompt", None)):
                 invalidate()
             logger.info(

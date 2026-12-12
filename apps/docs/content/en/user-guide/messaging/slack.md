@@ -891,6 +891,29 @@ Behavior:
 - Non-empty → channel ID must be on the list, or the message is dropped before any other gating (mention requirement, `free_response_channels`, etc.) runs.
 - Slack channel IDs start with `C` (public), `G` (private), or `D` (DM). Look them up via the Slack UI's "Open channel details" → "About" panel, or via the API.
 
+<!-- FORK-BEGIN slack-outside-channel-reply-docs -->
+#### Optional outside-channel redirect
+
+Set `slack.outside_channel_reply` to a literal string (or set
+`SLACK_OUTSIDE_CHANNEL_REPLY`) to reply to human `@mentions` outside a nonempty
+`allowed_channels` list without starting an agent turn:
+
+```yaml
+slack:
+  allowed_channels: ["C0123456789"]
+  outside_channel_reply: "Please submit this through the Internal Support form."
+```
+
+The exact text is sent in the triggering thread, at most once per workspace,
+channel and thread every ten minutes. There is no templating or Markdown
+conversion. Unset or empty preserves silent filtering. Ignored channels, bot
+authors, wake words without an actual bot mention, and unmentioned messages
+receive no redirect. DM behavior and sender authorization are unchanged.
+Cooldowns are in-memory and reset on adapter restart. The cache uses the
+adapter's existing mentioned-thread capacity; when all slots hold active
+cooldowns, new redirects are suppressed until a slot expires. Failed sends
+are surfaced and retain their cooldown because delivery may be uncertain.
+<!-- FORK-END slack-outside-channel-reply-docs -->
 See also: [admin/user slash command split](../../reference/slash-commands.md#permissions-and-adminuser-split).
 
 ### Unauthorized User Handling

@@ -308,7 +308,19 @@ def _session_status_method(client: Any):
     if _sdk_supports_agent_sessions():
         method = getattr(client, "agents_sessions_setStatus", None)
         if method is not None:
-            return method
+# FORK-BEGIN slack-status-backport
+
+            # Backport upstream #118616. Take upstream main's fix when available; retire this block.
+            async def set_lifecycle_status(*, channel_id, thread_ts, status):
+                # Agent Sessions accepts lifecycle enums, not legacy display text.
+                return await method(
+                    channel_id=channel_id,
+                    thread_ts=thread_ts,
+                    status="processing" if status else "active",
+                )
+
+            return set_lifecycle_status
+# FORK-END slack-status-backport
     return client.assistant_threads_setStatus
 
 
@@ -1049,6 +1061,9 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         self._user_name_cache: dict[tuple[str, str], str] = {}
         self._channel_name_cache: dict[tuple[str, str], str] = {}
         self._user_is_bot_cache: dict[tuple[str, str], bool] = {}
+# FORK-BEGIN slack-outside-channel-reply-cache
+        self._outside_channel_replies: dict[tuple[str, str, str], float] = {}
+# FORK-END slack-outside-channel-reply-cache
         # channel_id → owning team_id (bounded; re-learned on the next event, _get_client falls
         # back to primary). Kept only while exactly one workspace claims the id — _channel_teams
         # holds all claimants; an ambiguous id is dropped, not last-writer-wins.
@@ -2183,7 +2198,10 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
             stream_result = await self._try_finalize_stream(chat_id, content, metadata)
             if stream_result is not None:
                 return stream_result
-            formatted = self.format_message(content)
+# FORK-BEGIN slack-outside-channel-reply-verbatim
+            formatted = (content if metadata and metadata.get("slack_verbatim")
+                         else self.format_message(content))
+# FORK-END slack-outside-channel-reply-verbatim
             if not formatted or not formatted.strip():
                 # Slack returns ``no_text`` for blank posts; still the end of a
                 # delivery attempt, so the "is thinking..." status must clear.
@@ -2193,7 +2211,15 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
                 # stay stuck on "is thinking..." (#24117).
                 return SendResult(success=True)
             thread_ts = self._resolve_thread_ts(reply_to, metadata)
-            last_result = await self._post_chunks(chat_id, team_id, content, formatted, thread_ts)
+# FORK-BEGIN slack-outside-channel-reply-post
+            if metadata and metadata.get("slack_verbatim"):
+                # Literal redirects stay one threaded text post, regardless of agent reply UI.
+                last_result = await self._get_client(chat_id, team_id=team_id).chat_postMessage(
+                    channel=chat_id, text=content, thread_ts=thread_ts,
+                    **_slack_unfurl_kwargs(self.config.extra))
+            else:
+                last_result = await self._post_chunks(chat_id, team_id, content, formatted, thread_ts)
+# FORK-END slack-outside-channel-reply-post
             # Clear Slack Assistant status as soon as the final message is posted.
             if thread_ts:
                 await self.stop_typing(chat_id, metadata=metadata)
@@ -3084,77 +3110,12 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         # Substitute embedded delimiters in the display text only.
         return f"`{preview.text.replace('`', 'ˋ')}`"
 
+# FORK-BEGIN slack-outside-channel-reply-formatting
     def format_message(self, content: str) -> str:
-        """Convert standard markdown to Slack mrkdwn.
-        Tables are fenced first; code is protected from later passes; broadcast mentions are escaped
-        before entity protection so output can't ping @channel."""
-        if not content:
-            return content
-        content = _wrap_markdown_tables(content)
-        placeholders: dict = {}
-        counter = [0]
+        from .adapter_reply import format_message
 
-        def _ph(value: str) -> str:
-            """Stash value behind a placeholder immune to later passes."""
-            key = f"\x00SL{counter[0]}\x00"
-            counter[0] += 1
-            placeholders[key] = value
-            return key
-
-        # <!everyone>/<!channel>/<!here> broadcast even from bots; escape the leading `<`.
-        text = _SLACK_SPECIAL_MENTION_RE.sub(lambda m: m.group(0).replace("<", "&lt;", 1), content)
-
-        def _protect_fence(m):
-            # Slack renders the language tag literally, so drop it — only for a line-start
-            # fence; a mid-line ``` is real content.
-            block = m.group(0)
-            if m.start() == 0 or m.string[m.start() - 1] == "\n":
-                block = re.sub(r"\A```[^\s`]+[ \t]*(\r?\n)", r"```\1", block)
-            return _ph(block)
-
-        def _convert_markdown_link(m):
-            url = m.group(2).strip()
-            if url.startswith("<") and url.endswith(">"):
-                url = url[1:-1].strip()
-            return _ph(f"<{url}|{m.group(1)}>")
-
-        def _convert_header(m):
-            inner = re.sub(r"\*\*(.+?)\*\*", r"\1", m.group(1).strip())
-            return _ph(f"*{inner}*")
-
-        def _convert_bold(m):
-            # Slack misses a closing * after a non-word char and silently truncates the
-            # message; insert U+200B before it.
-            inner = m.group(1)
-            zw = "\u200b" if inner and not (inner[-1].isalnum() or inner[-1] == "_") else ""
-            return _ph(f"*{inner}{zw}*")
-
-        # Ordered passes: protect code/links/entities/quotes, escape, then convert emphasis.
-        # Escaping unescapes first in ONE regex pass (sequential replaces would decode
-        # "&amp;lt;" twice). ``None`` marks the escape step.
-        passes = (
-            (r"(```(?:[^\n]*\n)?[\s\S]*?```)", _protect_fence, 0),
-            (r"(`[^`]+`)", lambda m: _ph(m.group(0)), 0),
-            (r"(?<!!)\[([^\]]+)\]\(([^()]*(?:\([^()]*\)[^()]*)*)\)", _convert_markdown_link, 0),
-            (r"(<(?:[@#!]|(?:https?|mailto|tel):)[^>\n]+>)", lambda m: _ph(m.group(1)), 0),
-            (r"^(>+\s)", lambda m: _ph(m.group(0)), re.MULTILINE),
-            None,
-            (r"^#{1,6}\s+(.+)$", _convert_header, re.MULTILINE),
-            (r"\*\*\*(.+?)\*\*\*", lambda m: _ph(f"*_{m.group(1)}_*"), 0),
-            (r"\*\*(.+?)\*\*", _convert_bold, 0),
-            # *text* → _text_ only when non-whitespace touches both delimiters ("a * b * c" stays).
-            (r"(?<!\*)\*(\S(?:[^*\n]*?\S)?)\*(?!\*)", lambda m: _ph(f"_{m.group(1)}_"), 0),
-            (r"~~(.+?)~~", lambda m: _ph(f"~{m.group(1)}~"), 0))
-        for step in passes:
-            if step is None:
-                text = _SLACK_HTML_ENTITY_RE.sub(lambda m: _SLACK_HTML_ENTITIES[m.group(1)], text)
-                text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            else:
-                pattern, fn, flags = step
-                text = re.sub(pattern, fn, text, flags=flags)
-        for key in reversed(placeholders):
-            text = text.replace(key, placeholders[key])
-        return text
+        return format_message(content)
+# FORK-END slack-outside-channel-reply-formatting
 
     # ----- Reactions -----
 
@@ -4725,6 +4686,15 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         force_process = bool(event.get("_hermes_force_process"))
         if await self._peer_bot_drop(event, user_id, bot_uid, channel_id, team_id, is_mentioned):
             return
+# FORK-BEGIN slack-outside-channel-reply-routing
+        if bot_uid:
+            from .adapter_reply import _reply_outside_channel
+
+            await _reply_outside_channel(self,
+                channel_id=channel_id, team_id=team_id,
+                thread_ts=str(event_thread_ts or ts or ""), routing_text=routing_text,
+                bot_uid=bot_uid, user_id=user_id, event=event, is_dm=is_dm)
+# FORK-END slack-outside-channel-reply-routing
         if (
             not is_one_to_one_dm and bot_uid and not await self._channel_gate_allows(
             channel_id=channel_id, routing_text=routing_text, bot_uid=bot_uid,
@@ -7004,6 +6974,9 @@ _YAML_BRIDGE = (  # (yaml key, env var, kind) for apply_yaml_bridge
     ("require_mention_channels", "SLACK_REQUIRE_MENTION_CHANNELS", "csv"),
     ("reaction_triggers", "SLACK_REACTION_TRIGGERS", "csv"), ("reaction_trigger_target", "SLACK_REACTION_TRIGGER_TARGET", "str"),
     ("allowed_channels", "SLACK_ALLOWED_CHANNELS", "csv"), ("ignored_channels", "SLACK_IGNORED_CHANNELS", "csv"),
+# FORK-BEGIN slack-outside-channel-reply-config
+    ("outside_channel_reply", "SLACK_OUTSIDE_CHANNEL_REPLY", "str"),
+# FORK-END slack-outside-channel-reply-config
 )
 
 

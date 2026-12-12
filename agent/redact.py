@@ -74,6 +74,12 @@ _SENSITIVE_QUERY_PARAMS = frozenset({
 # ~/.hermes/.env. An opt-out warning is logged at gateway and CLI startup so operators see the downgrade —
 # see `_log_redaction_status()` in gateway/run.py and cli.py.
 _REDACT_ENABLED = os.getenv("HERMES_REDACT_SECRETS", "true").lower() in {"1", "true", "yes", "on"}
+# FORK-BEGIN redact-phones-toggle-flag
+# `security.redact_phones: false` (bridged to HERMES_REDACT_PHONES in hermes_cli/main.py) turns off only the
+# E.164 phone mask below, so a sales team can read lead numbers while keys and tokens stay masked. Snapshot
+# at import like _REDACT_ENABLED, so it is process-wide: in a multiplex gateway the launch profile decides.
+_REDACT_PHONES = os.getenv("HERMES_REDACT_PHONES", "true").lower() in {"1", "true", "yes", "on"}
+# FORK-END redact-phones-toggle-flag
 
 # Routed multiplex profiles: the import-time snapshot above is the LAUNCH profile's policy. A profile
 # served under a HERMES_HOME override follows its own ``security.redact_secrets`` (its ``.env`` value
@@ -1642,7 +1648,9 @@ def redact_credential_shapes(text: str, *, force: bool = False, code_file: bool 
     if "&" in text and "=" in text:
         text = _redact_form_body(text)
 
-    if "+" in text and not keep_phone_numbers:  # opt-out: agent.redact_phone_policy
+# FORK-BEGIN redact-phones-toggle-gate
+    if "+" in text and _REDACT_PHONES and not keep_phone_numbers:
+# FORK-END redact-phones-toggle-gate
         text = _SIGNAL_PHONE_RE.sub(_redact_phone, text)
 
     return text

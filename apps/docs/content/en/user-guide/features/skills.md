@@ -493,6 +493,10 @@ hermes skills untrust           # revoke
 ```
 
 Trusted roots are stored in `skills.trusted_project_dirs` in `~/.hermes/config.yaml`. Set `skills.project_discovery: false` to turn the feature off entirely (no scanning, no notices).
+<!-- FORK-BEGIN worktree-project-trust-docs -->
+
+A linked worktree (`git worktree add`) of a trusted repo is trusted too. Hermes follows the worktree's `.git` file to `<repo>/.git/worktrees/<name>/` and accepts it only when git's back-link in that folder points to the same worktree, so a hand-written `.git` file cannot borrow a repo's trust.
+<!-- FORK-END worktree-project-trust-docs -->
 
 ### Precedence
 

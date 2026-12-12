@@ -527,12 +527,50 @@ def _project_trusted_dirs_from_config() -> set[Path]:
 
 def is_project_root_trusted(root: Path) -> bool:
     """True when *root* is listed in ``skills.trusted_project_dirs``."""
+# FORK-BEGIN worktree-project-trust
+    # A linked worktree inherits the trust of its main checkout.
+    main_root = _linked_worktree_main_root(root)
+    if main_root is not None and is_project_root_trusted(main_root):
+        return True
+# FORK-END worktree-project-trust
     try:
         return Path(root).resolve() in _project_trusted_dirs_from_config()
     except OSError:
         return False
 
 
+# FORK-BEGIN worktree-project-trust-helper
+def _linked_worktree_main_root(root: Path) -> Optional[Path]:
+    """Main checkout of the linked git worktree at *root*, or None.
+
+    A linked worktree's ``.git`` is a file ``gitdir: <main>/.git/worktrees/<name>``. Git writes
+    the back-link ``<main>/.git/worktrees/<name>/gitdir`` pointing at the worktree's ``.git``.
+    Both links must agree, so a planted ``.git`` file cannot borrow a trusted repo's trust: only
+    ``git worktree add`` run in that repo writes the back-link. Any other shape returns None.
+    """
+    try:
+        root = Path(root).resolve()
+        dot_git = root / ".git"
+        # A symlinked marker could name another worktree's .git and pass the back-link check below.
+        if dot_git.is_symlink() or not dot_git.is_file():
+            return None
+        lines = dot_git.read_text(encoding="utf-8-sig").splitlines()
+        if not lines or not lines[0].startswith("gitdir:"):
+            return None
+        admin = Path(lines[0][len("gitdir:"):].strip())
+        admin = (admin if admin.is_absolute() else root / admin).resolve()
+        main_git = admin.parent.parent
+        if admin.parent.name != "worktrees" or main_git.name != ".git" or not main_git.is_dir():
+            return None
+        back = Path((admin / "gitdir").read_text(encoding="utf-8-sig").strip())
+        back = back if back.is_absolute() else admin / back
+        # Compare with this folder's own .git path, never a resolved alias of it.
+        return main_git.parent if back.resolve() == dot_git else None
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+
+
+# FORK-END worktree-project-trust-helper
 def _candidate_project_skills_dirs(root: Path) -> list[Path]:
     """Existing skill dirs under *root*, excluding the profile's own skills dir
     (HERMES_HOME itself may live inside a git checkout)."""

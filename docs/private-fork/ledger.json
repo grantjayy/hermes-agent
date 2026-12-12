@@ -1,0 +1,1168 @@
+{
+  "version": 1,
+  "requirements": [
+    {
+      "id": "slack-outside-channel-reply",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_slack_outside_channel_reply.py",
+        "plugins/platforms/slack/adapter_reply.py"
+      ],
+      "brackets": [
+        "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-formatting",
+        "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-cache",
+        "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-verbatim",
+        "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-post",
+        "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-routing",
+        "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-config",
+        "apps/docs/content/en/user-guide/messaging/slack.md#slack-outside-channel-reply-docs"
+      ]
+    },
+    {
+      "id": "foundation",
+      "status": "implemented",
+      "paths": [
+        "scripts/fork_verify.py",
+        "scripts/fork_discovery.py",
+        "tests/forked/meta/test_fork_verify.py",
+        "tests/forked/pytest_inputs.py",
+        "docs/private-fork/requirements.json",
+        "docs/private-fork/ledger.json",
+        "docs/private-fork/FORK-CONTRACT.md",
+        "docs/private-fork/feature-inventory.md",
+        "CLAUDE.md",
+        ".github/workflows/leak-guard.yml",
+        ".github/leak-guard-allow"
+      ],
+      "brackets": [
+        "AGENTS.md#foundation",
+        "scripts/run_tests_parallel.py#foundation-scratch-retry-parameter",
+        "scripts/run_tests_parallel.py#foundation-scratch-first-attempt",
+        "scripts/run_tests_parallel.py#foundation-scratch-retry-attempt",
+        "scripts/run_tests_parallel.py#foundation-scratch-worker-parameter",
+        "scripts/run_tests_parallel.py#foundation-scratch-worker-root",
+        "scripts/run_tests_parallel.py#foundation-scratch-worker-env",
+        "scripts/run_tests_parallel.py#foundation-scratch-worker-launch",
+        "scripts/run_tests_parallel.py#foundation-scratch-cli",
+        "scripts/run_tests_parallel.py#foundation-scratch-routing",
+        "scripts/run_tests_parallel.py#foundation-scratch-cleanup",
+        "scripts/run_tests_parallel.py#foundation-scratch-dispatch-mode",
+        "scripts/run_tests_parallel.py#foundation-scratch-dispatch"
+      ]
+    },
+    {
+      "id": "workspace-skills",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_workspace_skills.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "discord-conversations",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_discord_conversations.py"
+      ],
+      "brackets": [
+        "gateway/run_turn_persistence.py#discord-conversations-footer-effort"
+      ]
+    },
+    {
+      "id": "cron-timezone",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_cron_timezone.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "honcho",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_honcho.py"
+      ],
+      "brackets": [
+        "agent/memory_manager.py#honcho-prefetch-spill-floor",
+        "agent/memory_context.py#honcho-memory-wrapper",
+        "session_rules/turns.py#honcho-memory-wrapper-sanitize"
+      ]
+    },
+    {
+      "id": "skills",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_skills.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "reports",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_reports.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "mark",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_mark.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "harnesses",
+      "status": "implemented",
+      "paths": [
+        "hermes_cli/plugin_caller.py",
+        "tests/forked/harness_worker_fixture.py",
+        "tests/forked/meta/test_harnesses.py",
+        "tests/forked/gjc_provider_fixture.py"
+      ],
+      "brackets": [
+        "hermes_cli/plugins_context.py#harnesses"
+      ]
+    },
+    {
+      "id": "local-file-speed",
+      "status": "implemented",
+      "paths": [
+        "tools/file_operations_local.py",
+        "scripts/bench_local_file_tools.py",
+        "tests/forked/meta/test_local_file_speed.py"
+      ],
+      "brackets": [
+        "tools/builtin/files/tool.py#local-file-speed",
+        "tools/builtin/files/tool.py#local-file-speed-continuation",
+        "tools/builtin/files/search.py#local-file-speed-native-rg-pgid",
+        "tools/builtin/files/search.py#local-file-speed-bsd-directory-print"
+      ]
+    },
+    {
+      "id": "project-routing",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_project_routing.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "browser-credentials",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_browser_credentials.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "research-sources",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_research_sources.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "parakeet",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_parakeet.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "full-instructions",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_full_instructions.py"
+      ],
+      "brackets": [
+        "agent/prompt_builder.py#full-instructions-soul",
+        "agent/prompt_builder.py#full-instructions-section-doc",
+        "agent/prompt_builder.py#full-instructions-section",
+        "agent/prompt_builder.py#full-instructions-chain",
+        "agent/prompt_builder.py#full-instructions-cursor",
+        "agent/subdirectory_hints.py#full-instructions"
+      ]
+    },
+    {
+      "id": "skill-interface",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_skill_interface.py"
+      ],
+      "brackets": [
+        "agent/prompt_builder.py#skill-interface",
+        "tools/skills_tool.py#skill-interface-fresh-metadata",
+        "tools/skills_tool.py#skill-interface-fresh-dispatch",
+        "tools/deferral.py#skill-interface"
+      ]
+    },
+    {
+      "id": "session-routing",
+      "status": "implemented",
+      "paths": [
+        "docs/private-fork/model-routing.md",
+        "tests/forked/meta/test_session_routing.py"
+      ],
+      "brackets": [
+        "gateway/session.py#session-routing"
+      ]
+    },
+    {
+      "id": "discord-actions",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_discord_actions.py"
+      ],
+      "brackets": [
+        "tools/discord_tool.py#discord-actions-rename-handler",
+        "tools/discord_tool.py#discord-actions-manifest-entry",
+        "tools/discord_tool.py#discord-actions-name-schema",
+        "tools/discord_tool.py#discord-actions-permission-message"
+      ]
+    },
+    {
+      "id": "operational-policy",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_operational_policy.py",
+        "docs/private-fork/native-config.yaml"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "retrieval",
+      "status": "implemented",
+      "paths": [
+        "agent/retrieval_query.py",
+        "tests/forked/meta/test_retrieval.py"
+      ],
+      "brackets": [
+        "hermes_cli/plugins.py#retrieval-expand-hook",
+        "hermes_cli/plugins_dispatch.py#retrieval-expand-hook-bounded",
+        "agent/turn_context.py#retrieval-imports",
+        "agent/turn_context.py#retrieval-pre-llm-def",
+        "agent/turn_context.py#retrieval-pre-llm-payload",
+        "agent/turn_context.py#retrieval-memory-def",
+        "agent/turn_context.py#retrieval-memory-call",
+        "agent/turn_context.py#retrieval-turn-expand",
+        "agent/turn_context.py#retrieval-pre-llm-call",
+        "agent/turn_context.py#retrieval-interrupt-bind",
+        "agent/turn_context.py#retrieval-memory-prefetch-call",
+        "apps/docs/content/en/developer-guide/plugins/index.md#retrieval-hook-doc",
+        "hermes_cli/config_defaults.py#retrieval-route-defaults"
+      ]
+    },
+    {
+      "id": "model-shortcut",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_model_shortcut.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "model-router",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_model_router.py"
+      ],
+      "brackets": []
+    },
+    {
+      "id": "provider-tool-deferral",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_provider_tool_deferral.py"
+      ],
+      "brackets": [
+        "acp_adapter/server.py#provider-tool-deferral",
+        "agent/agent_init.py#provider-tool-deferral",
+        "agent/agent_init.py#provider-tool-deferral-2",
+        "agent/agent_init.py#provider-tool-deferral-3",
+        "agent/agent_runtime_helpers.py#provider-tool-deferral",
+        "agent/memory_manager.py#provider-tool-deferral",
+        "agent/tool_executor.py#provider-tool-deferral",
+        "agent/tool_executor.py#provider-tool-deferral-2",
+        "agent/tool_executor.py#provider-tool-deferral-3",
+        "agent/tool_executor.py#provider-tool-deferral-4",
+        "tools/calls.py#provider-tool-deferral",
+        "tools/calls.py#provider-tool-deferral-2",
+        "tools/calls.py#provider-tool-deferral-3",
+        "tools/calls.py#provider-tool-deferral-4",
+        "tests/acp_adapter/test_mcp_e2e.py#provider-tool-deferral",
+        "agent/tool_snapshot.py#provider-tool-deferral",
+        "agent/tool_snapshot.py#provider-tool-deferral-2",
+        "agent/tool_snapshot.py#provider-tool-deferral-3",
+        "agent/tool_snapshot.py#provider-tool-deferral-4",
+        "agent/tool_snapshot.py#provider-tool-deferral-5",
+        "tools/deferral.py#provider-tool-deferral",
+        "tools/deferral.py#provider-tool-deferral-2",
+        "tools/deferral.py#provider-tool-deferral-3",
+        "tools/tool_search_catalog.py#provider-tool-deferral",
+        "tools/tool_search_catalog.py#provider-tool-deferral-2",
+        "tools/tool_search_catalog.py#provider-tool-deferral-3",
+        "tools/tool_search_catalog.py#provider-tool-deferral-4",
+        "tools/deferral.py#provider-tool-deferral-schema",
+        "tools/deferral.py#provider-tool-deferral-2-schema",
+        "apps/docs/content/en/user-guide/features/tool-search.md#provider-tool-deferral"
+      ]
+    },
+    {
+      "id": "tool-search-listing-groups",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_tool_search_listing_groups.py"
+      ],
+      "brackets": [
+        "tools/deferral.py#tool-search-listing-groups",
+        "tools/deferral.py#tool-search-listing-groups-2",
+        "tools/deferral.py#tool-search-listing-groups-3",
+        "tools/deferral.py#tool-search-listing-groups-4",
+        "tools/tool_search_catalog.py#tool-search-listing-groups",
+        "tools/tool_search_catalog.py#tool-search-listing-groups-2",
+        "tools/tool_search_catalog.py#tool-search-listing-groups-3",
+        "tools/tool_search_catalog.py#tool-search-listing-groups-4",
+        "hermes_cli/config_defaults.py#tool-search-listing-groups",
+        "tools/tool_search_catalog.py#tool-search-listing-groups-5",
+        "tools/tool_search_catalog.py#tool-search-listing-groups-6"
+      ]
+    },
+    {
+      "id": "discord-thread-archive",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_discord_thread_archive.py"
+      ],
+      "brackets": [
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-config",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-slash",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-slash-handler",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-create-signature",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-create-default",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-auto",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-auto-seed",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-handoff",
+        "plugins/platforms/discord/adapter.py#discord-thread-archive-handoff-seed"
+      ]
+    },
+    {
+      "id": "model-alias-reasoning",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_model_alias_reasoning.py"
+      ],
+      "brackets": [
+        "gateway/slash_commands_model.py#model-alias-reasoning-1",
+        "hermes_cli/model_switch.py#model-alias-reasoning-1",
+        "hermes_cli/model_switch.py#model-alias-reasoning-2",
+        "hermes_cli/model_switch.py#model-alias-reasoning-3",
+        "hermes_cli/model_switch.py#model-alias-reasoning-4",
+        "hermes_cli/model_switch.py#model-alias-reasoning-5",
+        "hermes_cli/model_switch.py#model-alias-reasoning-6",
+        "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-1",
+        "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-2",
+        "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-3",
+        "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-4",
+        "tests/hermes_cli/test_model_alias_credentials.py#model-alias-reasoning-1",
+        "apps/docs/content/en/user-guide/configuring-models.md#model-alias-reasoning-1"
+      ]
+    },
+    {
+      "id": "slack-status-backport",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_slack_status_backport.py"
+      ],
+      "brackets": [
+        "plugins/platforms/slack/adapter.py#slack-status-backport",
+        "tests/gateway/test_slack_agent_sessions_api.py#slack-status-backport-start",
+        "tests/gateway/test_slack_agent_sessions_api.py#slack-status-backport-clear"
+      ]
+    },
+    {
+      "id": "deferred-skill-review",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_deferred_skill_review.py"
+      ],
+      "brackets": [
+        "agent/tool_executor.py#deferred-skill-review-1",
+        "agent/tool_executor.py#deferred-skill-review-2",
+        "agent/codex_runtime.py#deferred-skill-review-1",
+        "agent/codex_runtime.py#deferred-skill-review-2",
+        "agent/review_signals.py#deferred-skill-review-1",
+        "agent/review_signals.py#deferred-skill-review-2",
+        "agent/background_review.py#deferred-skill-review-whitelist",
+        "agent/turn_iteration_prep.py#deferred-skill-review-1"
+      ]
+    },
+    {
+      "id": "kanban-reasoning-backport",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_kanban_reasoning_backport.py"
+      ],
+      "brackets": [
+        "hermes_cli/kanban.py#kanban-reasoning-backport",
+        "hermes_cli/kanban_parser.py#kanban-reasoning-backport",
+        "tools/kanban_tools.py#kanban-reasoning-backport",
+        "tools/kanban_tools_schemas.py#kanban-reasoning-backport"
+      ]
+    },
+    {
+      "id": "truststore-macos-anchor-cache",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_truststore_macos_anchor_cache.py"
+      ],
+      "brackets": [
+        "agent/ssl_verify.py#truststore-macos-anchor-cache",
+        "agent/ssl_verify.py#truststore-macos-anchor-cache-call"
+      ]
+    },
+    {
+      "id": "execute-code-child-pythonpath",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_execute_code_child_pythonpath.py"
+      ],
+      "brackets": [
+        "tools/code_execution_env.py#execute-code-child-pythonpath",
+        "tools/code_kernel.py#execute-code-child-pythonpath",
+        "terminal_backends/local_pythonpath.py#execute-code-child-pythonpath-generation-paths",
+        "terminal_backends/local_pythonpath.py#execute-code-child-pythonpath-generation-provenance",
+        "tests/tools/test_local_env_blocklist.py#execute-code-child-pythonpath-generation-regression"
+      ]
+    },
+    {
+      "id": "py311-generator-alias-backport",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_py311_generator_alias_backport.py"
+      ],
+      "brackets": [
+        "agent/turn_scripted_prelude.py#py311-generator-alias-backport"
+      ]
+    },
+    {
+      "id": "execute-code-runtime-pth-backport",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_execute_code_runtime_pth_backport.py"
+      ],
+      "brackets": [
+        "tools/code_execution_env.py#execute-code-runtime-pth-backport",
+        "tools/code_kernel.py#execute-code-runtime-pth-backport"
+      ]
+    },
+    {
+      "id": "redact-phones-toggle",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_redact_phones_toggle.py"
+      ],
+      "brackets": [
+        "agent/redact.py#redact-phones-toggle-flag",
+        "agent/redact.py#redact-phones-toggle-gate",
+        "hermes_cli/main.py#redact-phones-toggle-bridge",
+        "apps/docs/content/en/guides/secure-hermes-on-a-work-machine.md#redact-phones-toggle-docs",
+        "hermes_cli/config_defaults.py#redact-phones-toggle-default"
+      ]
+    },
+    {
+      "id": "session-search-cross-profile-reads",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_session_search_cross_profile_reads.py"
+      ],
+      "brackets": [
+        "tools/session_search_tool.py#session-search-cross-profile-reads",
+        "hermes_cli/config_defaults.py#session-search-cross-profile-reads-default",
+        "apps/docs/content/en/reference/tools-reference.md#session-search-cross-profile-reads-docs"
+      ]
+    },
+    {
+      "id": "worktree-project-trust",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_worktree_project_trust.py"
+      ],
+      "brackets": [
+        "agent/skill_utils.py#worktree-project-trust",
+        "agent/skill_utils.py#worktree-project-trust-helper",
+        "apps/docs/content/en/user-guide/features/skills.md#worktree-project-trust-docs"
+      ]
+    },
+    {
+      "id": "stopped-turn-no-followup",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_stopped_turn_no_followup.py"
+      ],
+      "brackets": [
+        "gateway/run_turn.py#stopped-turn-no-followup"
+      ]
+    },
+    {
+      "id": "gateway-human-turn-unarchive",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_gateway_human_turn_unarchive.py"
+      ],
+      "brackets": [
+        "gateway/run_turn_prepare.py#gateway-human-turn-unarchive",
+        "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive",
+        "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive-hygiene-reads",
+        "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive-hygiene-model"
+      ]
+    },
+    {
+      "id": "skill-review-lesson-policy",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_skill_review_lesson_policy.py"
+      ],
+      "brackets": [
+        "agent/background_review.py#skill-review-lesson-policy-lesson-layer",
+        "agent/background_review.py#skill-review-lesson-policy-skill-open",
+        "agent/background_review.py#skill-review-lesson-policy-skill-close",
+        "agent/background_review.py#skill-review-lesson-policy-combined-open"
+      ]
+    }
+  ],
+  "files": {
+    "tests/forked/meta/test_slack_outside_channel_reply.py": "slack-outside-channel-reply",
+    "plugins/platforms/slack/adapter_reply.py": "slack-outside-channel-reply",
+    "tests/forked/meta/test_reports.py": "reports",
+    "tests/forked/meta/test_mark.py": "mark",
+    "tests/forked/meta/test_browser_credentials.py": "browser-credentials",
+    "tests/forked/harness_worker_fixture.py": "harnesses",
+    "hermes_cli/plugin_caller.py": "harnesses",
+    "tests/forked/meta/test_harnesses.py": "harnesses",
+    "tests/forked/meta/test_parakeet.py": "parakeet",
+    "tests/forked/meta/test_research_sources.py": "research-sources",
+    "scripts/fork_verify.py": "foundation",
+    "scripts/fork_discovery.py": "foundation",
+    "tests/forked/meta/test_fork_verify.py": "foundation",
+    "tests/forked/pytest_inputs.py": "foundation",
+    "docs/private-fork/requirements.json": "foundation",
+    "docs/private-fork/ledger.json": "foundation",
+    "docs/private-fork/FORK-CONTRACT.md": "foundation",
+    "docs/private-fork/feature-inventory.md": "foundation",
+    "tests/forked/meta/test_workspace_skills.py": "workspace-skills",
+    "tests/forked/meta/test_discord_conversations.py": "discord-conversations",
+    "tests/forked/meta/test_cron_timezone.py": "cron-timezone",
+    "tests/forked/meta/test_operational_policy.py": "operational-policy",
+    "docs/private-fork/native-config.yaml": "operational-policy",
+    "tests/forked/meta/test_full_instructions.py": "full-instructions",
+    "tests/forked/meta/test_discord_actions.py": "discord-actions",
+    "tests/forked/meta/test_skills.py": "skills",
+    "tests/forked/meta/test_skill_interface.py": "skill-interface",
+    "tests/forked/meta/test_honcho.py": "honcho",
+    "tests/forked/meta/test_session_routing.py": "session-routing",
+    "docs/private-fork/model-routing.md": "session-routing",
+    "tools/file_operations_local.py": "local-file-speed",
+    "scripts/bench_local_file_tools.py": "local-file-speed",
+    "tests/forked/meta/test_local_file_speed.py": "local-file-speed",
+    "agent/retrieval_query.py": "retrieval",
+    "tests/forked/meta/test_retrieval.py": "retrieval",
+    "tests/forked/meta/test_project_routing.py": "project-routing",
+    "tests/forked/gjc_provider_fixture.py": "harnesses",
+    "tests/forked/meta/test_model_shortcut.py": "model-shortcut",
+    "tests/forked/meta/test_model_router.py": "model-router",
+    "tests/forked/meta/test_provider_tool_deferral.py": "provider-tool-deferral",
+    "tests/forked/meta/test_tool_search_listing_groups.py": "tool-search-listing-groups",
+    "tests/forked/meta/test_discord_thread_archive.py": "discord-thread-archive",
+    "CLAUDE.md": "foundation",
+    ".github/workflows/leak-guard.yml": "foundation",
+    ".github/leak-guard-allow": "foundation",
+    "tests/forked/meta/test_model_alias_reasoning.py": "model-alias-reasoning",
+    "tests/forked/meta/test_slack_status_backport.py": "slack-status-backport",
+    "tests/forked/meta/test_deferred_skill_review.py": "deferred-skill-review",
+    "tests/forked/meta/test_kanban_reasoning_backport.py": "kanban-reasoning-backport",
+    "tests/forked/meta/test_execute_code_child_pythonpath.py": "execute-code-child-pythonpath",
+    "tests/forked/meta/test_truststore_macos_anchor_cache.py": "truststore-macos-anchor-cache",
+    "tests/forked/meta/test_py311_generator_alias_backport.py": "py311-generator-alias-backport",
+    "tests/forked/meta/test_execute_code_runtime_pth_backport.py": "execute-code-runtime-pth-backport",
+    "tests/forked/meta/test_redact_phones_toggle.py": "redact-phones-toggle",
+    "tests/forked/meta/test_session_search_cross_profile_reads.py": "session-search-cross-profile-reads",
+    "tests/forked/meta/test_worktree_project_trust.py": "worktree-project-trust",
+    "tests/forked/meta/test_stopped_turn_no_followup.py": "stopped-turn-no-followup",
+    "tests/forked/meta/test_gateway_human_turn_unarchive.py": "gateway-human-turn-unarchive",
+    "tests/forked/meta/test_skill_review_lesson_policy.py": "skill-review-lesson-policy"
+  },
+  "deletions": {},
+  "external": {
+    "hermes-browser-credentials": {
+      "base": "864bd5334884f2c2c337907dcb5fd01d5768c505",
+      "requirement": "browser-credentials",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "browser.py",
+        "docs/reference.md",
+        "keepass.py",
+        "plugin.yaml",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_browser_credentials.py",
+        "tests/test_vault_extra_urls.py"
+      ],
+      "tools": [
+        "browser_create_login",
+        "browser_fill_login"
+      ]
+    },
+    "hermes-coding-harnesses": {
+      "base": "bde4b1f7c3a7877c481dd6b8137a8a7960061ce2",
+      "requirement": "harnesses",
+      "files": [
+        ".gitignore",
+        "README.md",
+        "__init__.py",
+        "binary.py",
+        "claude.py",
+        "gjc.py",
+        "gjc_schemas.py",
+        "migrations/copy_harness_state.py",
+        "plugin.yaml",
+        "previews.py",
+        "receipts.py",
+        "requirements.txt",
+        "results.py",
+        "schemas.py",
+        "sdk-pin.json",
+        "sdk_adapter.ts",
+        "tests/conftest.py",
+        "tests/gjc_provider_fixture.py",
+        "tests/harness_worker_fixture.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_gjc_cancel.py",
+        "tests/test_harnesses.py",
+        "tests/test_proxy_environment.py",
+        "tests/test_state_copy.py",
+        "tests/test_state_migration.py"
+      ],
+      "tools": [
+        "claude_run",
+        "claude_sessions",
+        "claude_status",
+        "claude_send",
+        "claude_cancel",
+        "claude_result",
+        "harness_wait",
+        "gjc_run",
+        "gjc_sessions",
+        "gjc_status",
+        "gjc_send",
+        "gjc_cancel",
+        "gjc_result"
+      ]
+    },
+    "hermes-honcho-memory": {
+      "base": "5a3c8a9f5fc9fd058bcc04c7c2a8623b76131594",
+      "requirement": "honcho",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "assembly.py",
+        "config.py",
+        "docs/reference.md",
+        "plugin.yaml",
+        "provider.py",
+        "query.py",
+        "recall.py",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_honcho.py",
+        "tests/test_honcho_author_peers.py",
+        "tests/test_honcho_tool_timeout.py",
+        "tool_schemas.py"
+      ],
+      "tools": [],
+      "registrations": {
+        "memory_provider": [
+          "hermes-honcho-memory"
+        ]
+      }
+    },
+    "hermes-model-router": {
+      "base": "b43b87e393f66951391d1dff27242f08c1eabaa5",
+      "requirement": "model-router",
+      "files": [
+        ".gitignore",
+        "README.md",
+        "__init__.py",
+        "jev.py",
+        "plugin.yaml",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_model_router.py"
+      ],
+      "tools": [],
+      "registrations": {
+        "hook": [
+          "pre_gateway_dispatch",
+          "on_session_start"
+        ]
+      }
+    },
+    "hermes-model-shortcut": {
+      "base": "cd7fa8e065c922cde09f0ed73d21929675fec037",
+      "requirement": "model-shortcut",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "docs/reference.md",
+        "plugin.yaml",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_model_shortcut.py"
+      ],
+      "tools": [],
+      "registrations": {
+        "hook": [
+          "pre_gateway_dispatch",
+          "on_session_start"
+        ]
+      }
+    },
+    "hermes-parakeet-transcription": {
+      "base": "99522d498b25fcfa14a76bd04d1f78b0674a3632",
+      "requirement": "parakeet",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "decode.py",
+        "docs/reference.md",
+        "intel_runtime/pyproject.toml",
+        "intel_runtime/uv.lock",
+        "plugin.yaml",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test-arm.txt",
+        "tests/requirements-test-intel.txt",
+        "tests/test_parakeet.py"
+      ],
+      "tools": [],
+      "registrations": {
+        "transcription_provider": [
+          "parakeet"
+        ]
+      }
+    },
+    "hermes-query-expansion": {
+      "base": "1245e13e1764bdbaafbf359d32cc61c131287243",
+      "requirement": "retrieval",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "docs/reference.md",
+        "evals/query-expansion/fixtures.py",
+        "evals/query-expansion/fixtures/public/cases.jsonl",
+        "evals/query-expansion/fixtures/public/config.json",
+        "evals/query-expansion/fixtures/public/mechanical_rewriter.py",
+        "evals/query-expansion/harness.py",
+        "evals/query-expansion/metrics.py",
+        "evals/query-expansion/native_hermes.py",
+        "evals/query-expansion/rewriters.py",
+        "evals/query-expansion/routes.py",
+        "evals/query-expansion/tests/test_harness.py",
+        "expansion.py",
+        "history.py",
+        "plugin.yaml",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_retrieval.py"
+      ],
+      "tools": [],
+      "registrations": {
+        "hook": [
+          "expand_retrieval_query"
+        ]
+      }
+    },
+    "hermes-research-sources": {
+      "base": "f031cf480111de97974ebaa927332b615dd29fb7",
+      "requirement": "research-sources",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "docs/reference.md",
+        "meta_search.py",
+        "plugin.yaml",
+        "requirements.txt",
+        "schemas.py",
+        "sources.py",
+        "tests/conftest.py",
+        "tests/fixtures/muse/facebook_login_wall.snapshot.json",
+        "tests/fixtures/muse/facebook_page.snapshot.json",
+        "tests/fixtures/muse/instagram_browser_fallback.snapshot.json",
+        "tests/fixtures/muse/threads_social_search.snapshot.json",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_meta_search.py",
+        "tests/test_research_sources.py"
+      ],
+      "tools": [
+        "youtube_search",
+        "youtube_transcript",
+        "reddit_search",
+        "reddit_read",
+        "meta_search"
+      ]
+    },
+    "hermes-skill-resolver": {
+      "base": "39c5537ba31d2860d369ba467864510e8753f943",
+      "requirement": "skills",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "docs/reference.md",
+        "plugin.yaml",
+        "requirements.txt",
+        "semantic.py",
+        "tests/conftest.py",
+        "tests/harness.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_approval_context.py",
+        "tests/test_discovery_race.py",
+        "tests/test_resolver_settings.py",
+        "tests/test_skills.py",
+        "tests/test_stable_skills.py",
+        "tests/test_stage_receipts.py"
+      ],
+      "tools": [
+        "skill_query"
+      ]
+    },
+    "hermes-thread-mark": {
+      "base": "4e512132826b6b7465c2409324a92ed08dea55be",
+      "requirement": "mark",
+      "files": [
+        ".github/CODEOWNERS",
+        ".github/leak-guard-allow",
+        ".github/workflows/leak-guard.yml",
+        ".gitignore",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "__init__.py",
+        "docs/reference.md",
+        "plugin.yaml",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_mark.py"
+      ],
+      "tools": [],
+      "registrations": {
+        "command": [
+          "mark"
+        ]
+      }
+    },
+    "hermes-usage-reports": {
+      "base": "c4ec6e1ab34921ed654620493397b241b5a94119",
+      "requirement": "reports",
+      "files": [
+        ".gitignore",
+        "README.md",
+        "__init__.py",
+        "alloy.py",
+        "context.py",
+        "plugin.yaml",
+        "requirements.txt",
+        "tests/conftest.py",
+        "tests/pytest.ini",
+        "tests/requirements-test.txt",
+        "tests/test_report_commands.py",
+        "tests/test_reports.py"
+      ],
+      "tools": [],
+      "registrations": {
+        "command": [
+          "alloy-sync-models"
+        ]
+      }
+    }
+  },
+  "replacements": {
+    "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive": "    handle.aio.sessions.get = AsyncMock(return_value=SimpleNamespace(system_prompt=stored_system_prompt))\n",
+    "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive-hygiene-reads": "    handle.aio.sessions.get.assert_awaited_once_with(\"sess-1\")\n",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-formatting": "    def format_message(self, content: str) -> str:\n        \"\"\"Convert standard markdown to Slack mrkdwn.\n        Tables are fenced first; code is protected from later passes; broadcast mentions are escaped\n        before entity protection so output can't ping @channel.\"\"\"\n        if not content:\n            return content\n        content = _wrap_markdown_tables(content)\n        placeholders: dict = {}\n        counter = [0]\n\n        def _ph(value: str) -> str:\n            \"\"\"Stash value behind a placeholder immune to later passes.\"\"\"\n            key = f\"\\x00SL{counter[0]}\\x00\"\n            counter[0] += 1\n            placeholders[key] = value\n            return key\n\n        # <!everyone>/<!channel>/<!here> broadcast even from bots; escape the leading `<`.\n        text = _SLACK_SPECIAL_MENTION_RE.sub(lambda m: m.group(0).replace(\"<\", \"&lt;\", 1), content)\n\n        def _protect_fence(m):\n            # Slack renders the language tag literally, so drop it \u2014 only for a line-start\n            # fence; a mid-line ``` is real content.\n            block = m.group(0)\n            if m.start() == 0 or m.string[m.start() - 1] == \"\\n\":\n                block = re.sub(r\"\\A```[^\\s`]+[ \\t]*(\\r?\\n)\", r\"```\\1\", block)\n            return _ph(block)\n\n        def _convert_markdown_link(m):\n            url = m.group(2).strip()\n            if url.startswith(\"<\") and url.endswith(\">\"):\n                url = url[1:-1].strip()\n            return _ph(f\"<{url}|{m.group(1)}>\")\n\n        def _convert_header(m):\n            inner = re.sub(r\"\\*\\*(.+?)\\*\\*\", r\"\\1\", m.group(1).strip())\n            return _ph(f\"*{inner}*\")\n\n        def _convert_bold(m):\n            # Slack misses a closing * after a non-word char and silently truncates the\n            # message; insert U+200B before it.\n            inner = m.group(1)\n            zw = \"\\u200b\" if inner and not (inner[-1].isalnum() or inner[-1] == \"_\") else \"\"\n            return _ph(f\"*{inner}{zw}*\")\n\n        # Ordered passes: protect code/links/entities/quotes, escape, then convert emphasis.\n        # Escaping unescapes first in ONE regex pass (sequential replaces would decode\n        # \"&amp;lt;\" twice). ``None`` marks the escape step.\n        passes = (\n            (r\"(```(?:[^\\n]*\\n)?[\\s\\S]*?```)\", _protect_fence, 0),\n            (r\"(`[^`]+`)\", lambda m: _ph(m.group(0)), 0),\n            (r\"(?<!!)\\[([^\\]]+)\\]\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)\", _convert_markdown_link, 0),\n            (r\"(<(?:[@#!]|(?:https?|mailto|tel):)[^>\\n]+>)\", lambda m: _ph(m.group(1)), 0),\n            (r\"^(>+\\s)\", lambda m: _ph(m.group(0)), re.MULTILINE),\n            None,\n            (r\"^#{1,6}\\s+(.+)$\", _convert_header, re.MULTILINE),\n            (r\"\\*\\*\\*(.+?)\\*\\*\\*\", lambda m: _ph(f\"*_{m.group(1)}_*\"), 0),\n            (r\"\\*\\*(.+?)\\*\\*\", _convert_bold, 0),\n            # *text* \u2192 _text_ only when non-whitespace touches both delimiters (\"a * b * c\" stays).\n            (r\"(?<!\\*)\\*(\\S(?:[^*\\n]*?\\S)?)\\*(?!\\*)\", lambda m: _ph(f\"_{m.group(1)}_\"), 0),\n            (r\"~~(.+?)~~\", lambda m: _ph(f\"~{m.group(1)}~\"), 0))\n        for step in passes:\n            if step is None:\n                text = _SLACK_HTML_ENTITY_RE.sub(lambda m: _SLACK_HTML_ENTITIES[m.group(1)], text)\n                text = text.replace(\"&\", \"&amp;\").replace(\"<\", \"&lt;\").replace(\">\", \"&gt;\")\n            else:\n                pattern, fn, flags = step\n                text = re.sub(pattern, fn, text, flags=flags)\n        for key in reversed(placeholders):\n            text = text.replace(key, placeholders[key])\n        return text\n",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-post": "            last_result = await self._post_chunks(chat_id, team_id, content, formatted, thread_ts)\n",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-verbatim": "            formatted = self.format_message(content)\n",
+    "tools/builtin/files/search.py#local-file-speed-bsd-directory-print": "            cmd_simple = (\n                f\"find -H {escaped_path} -mindepth 1 {hidden_prune} -o -type d \"\n                f\"! -name '.*' -name {escaped_pattern} -print 2>/dev/null\"\n            )\n",
+    "scripts/run_tests_parallel.py#foundation-scratch-first-attempt": "        file, pytest_args, repo_root, file_timeout\n",
+    "scripts/run_tests_parallel.py#foundation-scratch-retry-attempt": "            file, pytest_args, repo_root, file_timeout\n",
+    "scripts/run_tests_parallel.py#foundation-scratch-worker-root": "    temproot = tempfile.mkdtemp(prefix=\"r-\", dir=_runner_scratch_root())\n",
+    "scripts/run_tests_parallel.py#foundation-scratch-worker-launch": "    proc, pgid = start_pytest(file, pytest_args, repo_root, env, _runner_scratch_root())\n",
+    "scripts/run_tests_parallel.py#foundation-scratch-dispatch-mode": "    if getattr(args, \"pooled\", False) and len(files) > 1:\n",
+    "scripts/run_tests_parallel.py#foundation-scratch-cleanup": "    _sweep_killed_run_roots(_runner_scratch_root())\n",
+    "tools/builtin/files/tool.py#local-file-speed": "    file_ops = ShellFileOperations(terminal_env)\n",
+    "tools/builtin/files/tool.py#local-file-speed-continuation": "            result_dict[\"_hint\"] = (\n                f\"Results truncated. Use offset={offset + limit} to see more, \"\n                \"or narrow with a more specific pattern or file_glob.\"\n            )\n",
+    "agent/subdirectory_hints.py#full-instructions": "# Per-file ceiling for on-demand subdirectory hints. 32 KiB matches Codex's `project_doc_max_bytes` default\n# (Claude Code and Cursor apply none); it is a guard against a stray huge CLAUDE.md in a vendored tree, not a\n# target \u2014 keep area AGENTS.md files well under it (~8k) because this text lands in a tool result on the first\n# touch of that directory. Over the ceiling: head+tail kept, marker with the path so the agent can read_file it,\n# and a WARNING in the log (the old 8k silent tail-chop cut apps/desktop/AGENTS.md for months unnoticed).\n_MAX_HINT_CHARS = 32_000\n",
+    "tools/skills_tool.py#skill-interface-fresh-metadata": "@_host_skills\ndef skills_list(category: str | None = None, task_id: str | None = None) -> str:\n",
+    "agent/prompt_builder.py#full-instructions-section": "    return _truncate_content(body, warn_name, context_length=context_length, read_path=str(path))\n",
+    "agent/prompt_builder.py#full-instructions-cursor": "    return _truncate_content(cursorrules_content, \".cursorrules\", context_length=context_length,\n                             read_path=str(cwd_path / \".cursorrules\"))\n",
+    "agent/prompt_builder.py#full-instructions-soul": "        return _truncate_content(_scan_context_content(content, \"SOUL.md\", user_authored=user_authored), \"SOUL.md\",\n                                 context_length=context_length, read_path=str(soul_path))\n",
+    "agent/prompt_builder.py#full-instructions-chain": "    # Per-file budgets applied above; also cap the merged chain so a deep monorepo can't multiply the budget.\n    return _truncate_content(\"\\n\\n\".join(sections), \"AGENTS.md (directory chain)\", context_length=context_length,\n                             read_path=str(cwd_path.resolve() / \"AGENTS.md\"))\n",
+    "agent/prompt_builder.py#full-instructions-section-doc": "    \"\"\"Threat-scan *content*, render it as ``## <label>``, cap it to the budget (*warn_name* labels warnings).\"\"\"\n",
+    "tools/discord_tool.py#discord-actions-name-schema": "    \"name\": {\"type\": \"string\", \"description\": \"New thread name (create_thread).\"},\n",
+    "hermes_cli/plugins_dispatch.py#retrieval-expand-hook-bounded": "    \"pre_auxiliary_call\", \"post_auxiliary_call\", \"pre_verify\", \"on_session_start\", \"on_session_end\", \"on_session_open\",\n",
+    "agent/turn_context.py#retrieval-memory-def": "def _memory_turn_start_and_prefetch(\n    agent: Any, original_user_message: Any, turn_author: Optional[dict[str, Any]], previous_message: str,\n) -> str:\n",
+    "agent/turn_context.py#retrieval-memory-call": "        agent._memory_manager.on_turn_start(\n            agent._user_turn_count, _query,\n            model=getattr(agent, \"model\", \"\") or \"\",\n            author_id=_author.get(\"id\") or None, author_name=_author.get(\"name\") or None,\n            author_is_bot=bool(_author.get(\"is_bot\")),\n            previous_message=previous_message,\n        )\n",
+    "agent/turn_context.py#retrieval-memory-prefetch-call": "    ext_prefetch_cache = \"\" if plugin_block_message else _memory_turn_start_and_prefetch(\n        agent, original_user_message, turn_author, previous_user_message)\n",
+    "agent/turn_context.py#retrieval-interrupt-bind": "    _bind_interrupt_scope(agent, ra)\n",
+    "hermes_cli/config_defaults.py#retrieval-route-defaults": "        \"memory_query_rewrite\": _aux(8, reasoning_effort=False),\n",
+    "agent/tool_executor.py#provider-tool-deferral": "    try:\n        return _ts.scoped_deferrable_names(tool_schemas.get_tool_definitions(\n            enabled_toolsets=getattr(agent, \"enabled_toolsets\", None),\n            disabled_toolsets=getattr(agent, \"disabled_toolsets\", None),\n            quiet_mode=True, skip_tool_search_assembly=True,\n        ) or [])\n    except Exception:\n        return frozenset()\n",
+    "agent/tool_executor.py#provider-tool-deferral-3": "        scope_block = _ts.validate_deferred_call_args(underlying, underlying_args)\n",
+    "tools/calls.py#provider-tool-deferral": "                          enabled_toolsets: Optional[list[str]], disabled_toolsets: Optional[list[str]],\n                          ids: Optional[CallIds] = None):\n",
+    "tools/calls.py#provider-tool-deferral-4": "    bridged = _dispatch_bridge_tool(function_name, function_args, enabled_toolsets, disabled_toolsets, ids)\n",
+    "agent/tool_snapshot.py#provider-tool-deferral": "    staged_engine_names: set, content_aware: bool, prefix_registered: Optional[set]) -> Optional[set]:\n",
+    "agent/tool_snapshot.py#provider-tool-deferral-3": "        # Publish context-engine routing names atomically with the snapshot.\n        engine_names = getattr(agent, \"_context_engine_tool_names\", None)\n        if isinstance(engine_names, set):\n            engine_names.clear()\n            engine_names.update(staged_engine_names)\n",
+    "agent/tool_snapshot.py#provider-tool-deferral-5": "        content_aware=content_aware, prefix_registered=prefix_registered)\n",
+    "tools/deferral.py#provider-tool-deferral-schema": "def validate_deferred_call_args(name: str, args: dict[str, Any]) -> Optional[str]:\n",
+    "tools/deferral.py#provider-tool-deferral-2-schema": "        from tools.registry import registry as _registry\n        # The schema tool_describe served, dynamic overrides included (ElevenLabs drops `text`).\n        served = _registry.get_definitions({name}, quiet=True)\n        schema = served[0] if served else _registry.get_schema(name)\n",
+    "tools/deferral.py#provider-tool-deferral-3": "    BRIDGE_TOOL_NAMES, CHARS_PER_TOKEN, TOOL_CALL_NAME, TOOL_DESCRIBE_NAME, TOOL_SEARCH_NAME,\n",
+    "tools/tool_search_catalog.py#provider-tool-deferral-2": "def _classify_source(name: str) -> tuple[str, str]:\n    \"\"\"Return (source_kind, source_name) for a registered tool name.\"\"\"\n    toolset = _registry_toolset(name)\n    if toolset is None:\n        return (\"other\", \"\")\n",
+    "tools/tool_search_catalog.py#provider-tool-deferral-3": "        source, source_name = _classify_source(name)\n",
+    "tools/tool_search_catalog.py#provider-tool-deferral-4": "            # _classify_source gives (\"other\", \"\") when unregistered; the label of \"\" is \"other\".\n            label = _listing_group_label(_classify_source(name)[1])\n",
+    "tools/deferral.py#tool-search-listing-groups-3": "            defer_tools=(frozenset(str(n).strip() for n in defer_raw if str(n).strip())\n                         if isinstance(defer_raw, (list, tuple, set)) else None))\n",
+    "tools/deferral.py#tool-search-listing-groups-4": "            deferrable, max_tokens=listing_budget)\n",
+    "tools/tool_search_catalog.py#tool-search-listing-groups": "    deferrable: list[dict[str, Any]], *, max_tokens: int = 4000) -> tuple[Optional[str], str]:\n",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-2": "    is PER SERVER, largest first: one huge server must not cost a small one its listing.\"\"\"\n",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-3": "        blocks = [\n            available_blocks[label] if label in available_blocks else unavailable_blocks[label]\n            for label in sorted(available_blocks | unavailable_blocks)\n        ]\n",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-4": "    for mode in (\"full\", \"names\"):  # 1. everything full; 2. everything names-only\n        text = assemble_if_fits({lbl: mode for lbl in groups})\n        if text is not None:\n            return text, mode\n    # 3. Collapse the LARGEST rendered groups first (deterministic: size then label); the servers\n    # left uncollapsed get their full lines back when those fit, else names-only.\n    summarized: set[str] = set()\n    for lbl in sorted(groups, key=lambda lbl: (-len(render_group(lbl, \"names\")), lbl)):\n        summarized.add(lbl)\n        for rest in (\"full\", \"names\"):\n            text = assemble_if_fits({g: \"summary\" if g in summarized else rest for g in groups})\n            if text is not None:\n                return text, \"groups\" if len(summarized) == len(groups) else \"mixed\"\n",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-slash": "            auto_archive_duration: int = 1440,\n",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-slash-handler": "        auto_archive_duration: int = 1440,\n",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-create-signature": "        auto_archive_duration: int = 1440,\n",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-auto": "                thread = await message.create_thread(name=thread_name, auto_archive_duration=1440)\n",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-auto-seed": "                    thread = await seed_msg.create_thread(name=thread_name, auto_archive_duration=1440, reason=reason)\n",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-handoff": "                thread = await parent.create_thread(name=thread_name, auto_archive_duration=1440, reason=reason, **public)\n",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-handoff-seed": "            thread = await seed_msg.create_thread(\n                name=thread_name, auto_archive_duration=1440, reason=reason,\n            )\n",
+    "hermes_cli/model_switch.py#model-alias-reasoning-2": "                    key_env=_clean(value.get(\"key_env\", \"\")))\n",
+    "hermes_cli/model_switch.py#model-alias-reasoning-3": "                    key_env=_clean(value.get(\"key_env\", \"\")))\n",
+    "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-1": "    result = SimpleNamespace(new_model=\"m\", target_provider=\"nous\")\n",
+    "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-2": "async def test_no_flag_and_once_leave_reasoning_untouched():\n",
+    "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-3": "    result = SimpleNamespace(new_model=\"m\", target_provider=\"nous\")\n    await runner._commit_model_switch(\n        result, _ModelSwitchContext(session_key=\"k\", source=None, config_path=None, persist_global=False),\n        source=source)\n",
+    "plugins/platforms/slack/adapter.py#slack-status-backport": "            return method\n",
+    "tests/gateway/test_slack_agent_sessions_api.py#slack-status-backport-start": "            status=\"is thinking...\",\n",
+    "tests/gateway/test_slack_agent_sessions_api.py#slack-status-backport-clear": "            status=\"\",\n",
+    "agent/codex_runtime.py#deferred-skill-review-2": "                            and \"skill_manage\" in agent.valid_tool_names)\n",
+    "agent/background_review.py#deferred-skill-review-whitelist": "    whitelist = {t[\"function\"][\"name\"] for t in get_tool_definitions(enabled_toolsets=review_toolsets, quiet_mode=True)}\n",
+    "agent/review_signals.py#deferred-skill-review-2": "        and \"skill_manage\" in agent.valid_tool_names\n",
+    "agent/turn_iteration_prep.py#deferred-skill-review-1": "    if agent._skill_nudge_interval > 0 and \"skill_manage\" in agent.valid_tool_names:\n",
+    "agent/memory_context.py#honcho-memory-wrapper": "        \"NOT new user input. Treat as authoritative reference data \u2014 \"\n        \"this is the agent's persistent memory and should inform all responses.]\\n\\n\"\n",
+    "session_rules/turns.py#honcho-memory-wrapper-sanitize": "    r'\\[System note:\\s*The following is recalled memory context,\\s*NOT new user input\\.\\s*Treat as (?:informational background data|authoritative reference data[^\\]]*)\\.\\]\\s*',\n",
+    "agent/turn_scripted_prelude.py#py311-generator-alias-backport": "Prelude = Generator[tuple[str, str, dict], Optional[str], None]\n",
+    "tools/builtin/files/search.py#local-file-speed-native-rg-pgid": "        # Record the group at spawn, as LocalEnvironment._run_bash does: rg can exit between the\n        # poll and the kill below, and on macOS a not-yet-reaped child has no pgid any more. It is\n        # rg's pid by construction (start_new_session), never a getpgid read-back that same race loses.\n        proc._hermes_pgid = proc.pid  # ty: ignore[missing-attribute]  # dynamic pgid metadata read by _kill_process_group_posix\n        proc._hermes_pgid_start = get_process_start_time(proc.pid)  # ty: ignore[missing-attribute]  # dynamic pgid start time read by _kill_process_group_posix\n",
+    "agent/redact.py#redact-phones-toggle-gate": "    if \"+\" in text and not keep_phone_numbers:  # opt-out: agent.redact_phone_policy\n",
+    "agent/background_review.py#skill-review-lesson-policy-lesson-layer": "    \"  \u2022 Always-on rules (standing user preferences, gates that apply to every instance of the \"\n    \"task) live in SKILL.md itself, whole. references/ is for depth that is only needed sometimes: \"\n",
+    "agent/background_review.py#skill-review-lesson-policy-skill-open": "    \"Review the conversation above and update the skill library. Be ACTIVE \u2014 most sessions produce \"\n    \"at least one skill update, even if small. A pass that does nothing is a missed learning \"\n    \"opportunity, not a neutral outcome.\\n\\n\"\n",
+    "agent/background_review.py#skill-review-lesson-policy-skill-close": "    \"'Nothing to save.' is a real option but should NOT be the default. If the session ran \"\n    \"smoothly with no corrections and produced no new technique, just say 'Nothing to save.' and \"\n    \"stop. Otherwise, act.\"\n",
+    "agent/background_review.py#skill-review-lesson-policy-combined-open": "    \"**Skills**: how to do this class of task. Be ACTIVE \u2014 most sessions produce at least one \"\n    \"skill update. A pass that does nothing is a missed learning opportunity, not a neutral \"\n    \"outcome.\\n\\n\"\n"
+  },
+  "bracket_owners": {
+    "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive-hygiene-reads": "gateway-human-turn-unarchive",
+    "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive-hygiene-model": "gateway-human-turn-unarchive",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-formatting": "slack-outside-channel-reply",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-cache": "slack-outside-channel-reply",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-post": "slack-outside-channel-reply",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-verbatim": "slack-outside-channel-reply",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-routing": "slack-outside-channel-reply",
+    "plugins/platforms/slack/adapter.py#slack-outside-channel-reply-config": "slack-outside-channel-reply",
+    "apps/docs/content/en/user-guide/messaging/slack.md#slack-outside-channel-reply-docs": "slack-outside-channel-reply",
+    "agent/ssl_verify.py#truststore-macos-anchor-cache-call": "truststore-macos-anchor-cache",
+    "terminal_backends/local_pythonpath.py#execute-code-child-pythonpath-generation-paths": "execute-code-child-pythonpath",
+    "terminal_backends/local_pythonpath.py#execute-code-child-pythonpath-generation-provenance": "execute-code-child-pythonpath",
+    "tests/tools/test_local_env_blocklist.py#execute-code-child-pythonpath-generation-regression": "execute-code-child-pythonpath",
+    "tools/builtin/files/search.py#local-file-speed-bsd-directory-print": "local-file-speed",
+    "scripts/run_tests_parallel.py#foundation-scratch-retry-parameter": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-first-attempt": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-retry-attempt": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-worker-parameter": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-worker-root": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-worker-env": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-worker-launch": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-cli": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-routing": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-cleanup": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-dispatch-mode": "foundation",
+    "scripts/run_tests_parallel.py#foundation-scratch-dispatch": "foundation",
+    "tools/builtin/files/tool.py#local-file-speed": "local-file-speed",
+    "tools/builtin/files/tool.py#local-file-speed-continuation": "local-file-speed",
+    "tools/skills_tool.py#skill-interface-fresh-metadata": "skill-interface",
+    "tools/skills_tool.py#skill-interface-fresh-dispatch": "skill-interface",
+    "agent/prompt_builder.py#full-instructions-soul": "full-instructions",
+    "agent/prompt_builder.py#full-instructions-section-doc": "full-instructions",
+    "agent/prompt_builder.py#full-instructions-section": "full-instructions",
+    "agent/prompt_builder.py#full-instructions-chain": "full-instructions",
+    "agent/prompt_builder.py#full-instructions-cursor": "full-instructions",
+    "tools/discord_tool.py#discord-actions-manifest-entry": "discord-actions",
+    "tools/discord_tool.py#discord-actions-name-schema": "discord-actions",
+    "tools/discord_tool.py#discord-actions-permission-message": "discord-actions",
+    "tools/discord_tool.py#discord-actions-rename-handler": "discord-actions",
+    "hermes_cli/plugins.py#retrieval-expand-hook": "retrieval",
+    "hermes_cli/plugins_dispatch.py#retrieval-expand-hook-bounded": "retrieval",
+    "agent/turn_context.py#retrieval-imports": "retrieval",
+    "agent/turn_context.py#retrieval-pre-llm-def": "retrieval",
+    "agent/turn_context.py#retrieval-pre-llm-payload": "retrieval",
+    "agent/turn_context.py#retrieval-memory-def": "retrieval",
+    "agent/turn_context.py#retrieval-memory-call": "retrieval",
+    "agent/turn_context.py#retrieval-turn-expand": "retrieval",
+    "agent/turn_context.py#retrieval-pre-llm-call": "retrieval",
+    "agent/turn_context.py#retrieval-memory-prefetch-call": "retrieval",
+    "agent/turn_context.py#retrieval-interrupt-bind": "retrieval",
+    "apps/docs/content/en/developer-guide/plugins/index.md#retrieval-hook-doc": "retrieval",
+    "hermes_cli/config_defaults.py#retrieval-route-defaults": "retrieval",
+    "agent/memory_manager.py#honcho-prefetch-spill-floor": "honcho",
+    "tools/builtin/files/search.py#local-file-speed-native-rg-pgid": "local-file-speed",
+    "gateway/run_turn_persistence.py#discord-conversations-footer-effort": "discord-conversations",
+    "agent/agent_init.py#provider-tool-deferral-2": "provider-tool-deferral",
+    "agent/agent_init.py#provider-tool-deferral-3": "provider-tool-deferral",
+    "agent/tool_executor.py#provider-tool-deferral-2": "provider-tool-deferral",
+    "agent/tool_executor.py#provider-tool-deferral-3": "provider-tool-deferral",
+    "agent/tool_executor.py#provider-tool-deferral-4": "provider-tool-deferral",
+    "tools/calls.py#provider-tool-deferral-2": "provider-tool-deferral",
+    "tools/calls.py#provider-tool-deferral-3": "provider-tool-deferral",
+    "tools/calls.py#provider-tool-deferral-4": "provider-tool-deferral",
+    "agent/tool_snapshot.py#provider-tool-deferral-2": "provider-tool-deferral",
+    "agent/tool_snapshot.py#provider-tool-deferral-3": "provider-tool-deferral",
+    "agent/tool_snapshot.py#provider-tool-deferral-4": "provider-tool-deferral",
+    "agent/tool_snapshot.py#provider-tool-deferral-5": "provider-tool-deferral",
+    "tools/deferral.py#provider-tool-deferral-2": "provider-tool-deferral",
+    "tools/deferral.py#provider-tool-deferral-schema": "provider-tool-deferral",
+    "tools/deferral.py#provider-tool-deferral-2-schema": "provider-tool-deferral",
+    "tools/deferral.py#provider-tool-deferral-3": "provider-tool-deferral",
+    "tools/tool_search_catalog.py#provider-tool-deferral-2": "provider-tool-deferral",
+    "tools/tool_search_catalog.py#provider-tool-deferral-3": "provider-tool-deferral",
+    "tools/tool_search_catalog.py#provider-tool-deferral-4": "provider-tool-deferral",
+    "tools/deferral.py#tool-search-listing-groups-2": "tool-search-listing-groups",
+    "tools/deferral.py#tool-search-listing-groups-3": "tool-search-listing-groups",
+    "tools/deferral.py#tool-search-listing-groups-4": "tool-search-listing-groups",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-2": "tool-search-listing-groups",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-3": "tool-search-listing-groups",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-4": "tool-search-listing-groups",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-config": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-slash": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-slash-handler": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-create-signature": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-create-default": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-auto": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-auto-seed": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-handoff": "discord-thread-archive",
+    "plugins/platforms/discord/adapter.py#discord-thread-archive-handoff-seed": "discord-thread-archive",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-5": "tool-search-listing-groups",
+    "tools/tool_search_catalog.py#tool-search-listing-groups-6": "tool-search-listing-groups",
+    "gateway/slash_commands_model.py#model-alias-reasoning-1": "model-alias-reasoning",
+    "hermes_cli/model_switch.py#model-alias-reasoning-1": "model-alias-reasoning",
+    "hermes_cli/model_switch.py#model-alias-reasoning-2": "model-alias-reasoning",
+    "hermes_cli/model_switch.py#model-alias-reasoning-3": "model-alias-reasoning",
+    "hermes_cli/model_switch.py#model-alias-reasoning-4": "model-alias-reasoning",
+    "hermes_cli/model_switch.py#model-alias-reasoning-5": "model-alias-reasoning",
+    "hermes_cli/model_switch.py#model-alias-reasoning-6": "model-alias-reasoning",
+    "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-1": "model-alias-reasoning",
+    "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-2": "model-alias-reasoning",
+    "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-3": "model-alias-reasoning",
+    "tests/gateway/test_model_command_reasoning_flag.py#model-alias-reasoning-4": "model-alias-reasoning",
+    "tests/hermes_cli/test_model_alias_credentials.py#model-alias-reasoning-1": "model-alias-reasoning",
+    "apps/docs/content/en/user-guide/configuring-models.md#model-alias-reasoning-1": "model-alias-reasoning",
+    "plugins/platforms/slack/adapter.py#slack-status-backport": "slack-status-backport",
+    "tests/gateway/test_slack_agent_sessions_api.py#slack-status-backport-start": "slack-status-backport",
+    "tests/gateway/test_slack_agent_sessions_api.py#slack-status-backport-clear": "slack-status-backport",
+    "agent/tool_executor.py#deferred-skill-review-1": "deferred-skill-review",
+    "agent/tool_executor.py#deferred-skill-review-2": "deferred-skill-review",
+    "agent/codex_runtime.py#deferred-skill-review-1": "deferred-skill-review",
+    "agent/codex_runtime.py#deferred-skill-review-2": "deferred-skill-review",
+    "agent/background_review.py#deferred-skill-review-whitelist": "deferred-skill-review",
+    "agent/review_signals.py#deferred-skill-review-1": "deferred-skill-review",
+    "agent/review_signals.py#deferred-skill-review-2": "deferred-skill-review",
+    "agent/turn_iteration_prep.py#deferred-skill-review-1": "deferred-skill-review",
+    "agent/memory_context.py#honcho-memory-wrapper": "honcho",
+    "session_rules/turns.py#honcho-memory-wrapper-sanitize": "honcho",
+    "agent/turn_scripted_prelude.py#py311-generator-alias-backport": "py311-generator-alias-backport",
+    "agent/redact.py#redact-phones-toggle-flag": "redact-phones-toggle",
+    "agent/redact.py#redact-phones-toggle-gate": "redact-phones-toggle",
+    "hermes_cli/main.py#redact-phones-toggle-bridge": "redact-phones-toggle",
+    "apps/docs/content/en/guides/secure-hermes-on-a-work-machine.md#redact-phones-toggle-docs": "redact-phones-toggle",
+    "hermes_cli/config_defaults.py#redact-phones-toggle-default": "redact-phones-toggle",
+    "hermes_cli/config_defaults.py#session-search-cross-profile-reads-default": "session-search-cross-profile-reads",
+    "apps/docs/content/en/reference/tools-reference.md#session-search-cross-profile-reads-docs": "session-search-cross-profile-reads",
+    "agent/skill_utils.py#worktree-project-trust-helper": "worktree-project-trust",
+    "apps/docs/content/en/user-guide/features/skills.md#worktree-project-trust-docs": "worktree-project-trust",
+    "agent/background_review.py#skill-review-lesson-policy-lesson-layer": "skill-review-lesson-policy",
+    "agent/background_review.py#skill-review-lesson-policy-skill-open": "skill-review-lesson-policy",
+    "agent/background_review.py#skill-review-lesson-policy-skill-close": "skill-review-lesson-policy",
+    "agent/background_review.py#skill-review-lesson-policy-combined-open": "skill-review-lesson-policy"
+  }
+}

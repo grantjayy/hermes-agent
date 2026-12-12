@@ -43,7 +43,9 @@ class TestAgentSessionsApiRouting:
         a._app.client.agents_sessions_setStatus.assert_called_once_with(
             channel_id="C123",
             thread_ts="parent_ts",
-            status="is thinking...",
+# FORK-BEGIN slack-status-backport-start
+            status="processing",
+# FORK-END slack-status-backport-start
         )
         a._app.client.assistant_threads_setStatus.assert_not_called()
 
@@ -60,7 +62,9 @@ class TestAgentSessionsApiRouting:
         a._app.client.agents_sessions_setStatus.assert_called_once_with(
             channel_id="C123",
             thread_ts="parent_ts",
-            status="",
+# FORK-BEGIN slack-status-backport-clear
+            status="active",
+# FORK-END slack-status-backport-clear
         )
         a._app.client.assistant_threads_setStatus.assert_not_called()
 

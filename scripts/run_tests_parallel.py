@@ -570,6 +570,9 @@ def _run_one_file(
     repo_root: Path,
     file_timeout: float,
     retries: int = 0,
+# FORK-BEGIN foundation-scratch-retry-parameter
+    scratch_directory: str | None = None,
+# FORK-END foundation-scratch-retry-parameter
 ) -> tuple[Path, int, str, dict[str, int], float]:
     """Run ``python -m pytest <file> <pytest_args>`` in a fresh subprocess.
 
@@ -604,7 +607,9 @@ def _run_one_file(
     bound a pathologically slow or hung file as a whole.
     """
     file, rc, output, summary, subproc_wall = _run_one_file_once(
-        file, pytest_args, repo_root, file_timeout
+# FORK-BEGIN foundation-scratch-first-attempt
+        file, pytest_args, repo_root, file_timeout, scratch_directory
+# FORK-END foundation-scratch-first-attempt
     )
     attempt = 0
     # A worker killed by signal (OOM, SIGKILL) or the file timeout is a runaway, not a flake:
@@ -615,7 +620,9 @@ def _run_one_file(
         attempt += 1
         first_output = output
         file, rc, output, summary, subproc_wall2 = _run_one_file_once(
-            file, pytest_args, repo_root, file_timeout
+# FORK-BEGIN foundation-scratch-retry-attempt
+            file, pytest_args, repo_root, file_timeout, scratch_directory
+# FORK-END foundation-scratch-retry-attempt
         )
         subproc_wall += subproc_wall2
         if rc == 0:
@@ -643,6 +650,9 @@ def _run_one_file_once(
     pytest_args: list[str],
     repo_root: Path,
     file_timeout: float,
+# FORK-BEGIN foundation-scratch-worker-parameter
+    scratch_directory: str | None = None,
+# FORK-END foundation-scratch-worker-parameter
 ) -> tuple[Path, int, str, dict[str, int], float]:
     """Single attempt of a per-file pytest subprocess (see _run_one_file)."""
 
@@ -663,14 +673,27 @@ def _run_one_file_once(
     # One root for each subprocess removes the shared directory that the race
     # needs. The parent deletes the root after the attempt.
     env = os.environ.copy()
-    temproot = tempfile.mkdtemp(prefix="r-", dir=_runner_scratch_root())
+# FORK-BEGIN foundation-scratch-worker-root
+    temproot = tempfile.mkdtemp(
+        prefix="r-",
+        dir=_runner_scratch_root() if scratch_directory is None else scratch_directory,
+    )
+# FORK-END foundation-scratch-worker-root
     env["PYTEST_DEBUG_TEMPROOT"] = temproot
     # Every tempfile.* call inside the test process lands in the same per-run root, so the
     # parent's cleanup of ``temproot`` removes them too instead of leaving them in /tmp.
     env["TMPDIR"] = temproot
+# FORK-BEGIN foundation-scratch-worker-env
+    if scratch_directory is not None:
+        env["TEMP"] = temproot
+        env["TMP"] = temproot
+# FORK-END foundation-scratch-worker-env
 
     subproc_start = time.monotonic()
-    proc, pgid = start_pytest(file, pytest_args, repo_root, env, _runner_scratch_root())
+# FORK-BEGIN foundation-scratch-worker-launch
+    launch_root = _runner_scratch_root() if scratch_directory is None else temproot
+    proc, pgid = start_pytest(file, pytest_args, repo_root, env, launch_root)
+# FORK-END foundation-scratch-worker-launch
 
     try:
         output, _ = proc.communicate(timeout=file_timeout)
@@ -1360,7 +1383,10 @@ def _dispatch_suite_work(
     on_done,
 ) -> None:
     """Execute *files* via pooled batches when ``--pooled`` is on, else per-file."""
-    if getattr(args, "pooled", False) and len(files) > 1:
+# FORK-BEGIN foundation-scratch-dispatch-mode
+    # The verifier requires independent per-attempt roots, not one root per batch.
+    if args.scratch_directory is None and getattr(args, "pooled", False) and len(files) > 1:
+# FORK-END foundation-scratch-dispatch-mode
         if str(repo_root / "scripts") not in sys.path:
             sys.path.insert(0, str(repo_root / "scripts"))
         import run_tests_pooled  # type: ignore[import-not-found]
@@ -1377,6 +1403,9 @@ def _dispatch_suite_work(
                 _run_one_file, file, pytest_passthrough, repo_root,
                 _effective_file_timeout(file, repo_root, args.file_timeout, timeout_durations),
                 args.file_retries,
+# FORK-BEGIN foundation-scratch-dispatch
+                args.scratch_directory,
+# FORK-END foundation-scratch-dispatch
             )
             fut.add_done_callback(lambda f, file=file, t0=t0: on_done(file, t0, f))
             futures.append(fut)
@@ -1410,6 +1439,12 @@ def main() -> int:
             "kept intact."
         ),
     )
+# FORK-BEGIN foundation-scratch-cli
+    parser.add_argument(
+        "--scratch-directory",
+        help="Existing directory for per-file temporary roots; disables pooled workers and cleans only owned roots",
+    )
+# FORK-END foundation-scratch-cli
     parser.add_argument(
         "--include-integration",
         action="store_true",
@@ -1506,6 +1541,9 @@ def main() -> int:
         "--file-timeout", "--file-retries", "--slice", "--generate-slices", "--write-slice-weights", "--files",
         "--files-from", "--fail-on-skip", "--require-paths", "--pooled", "--no-pooled",
         "--batch-size", "--shuffle", "--strict-pooled",
+# FORK-BEGIN foundation-scratch-routing
+        "--scratch-directory",
+# FORK-END foundation-scratch-routing
     }
     # pytest short flags that consume the NEXT token as their value.
     PYTEST_VALUE_FLAGS = {"-k", "-m", "-p", "-o", "-c", "-r", "-W"}
@@ -1724,7 +1762,20 @@ def main() -> int:
 
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
-    _sweep_killed_run_roots(_runner_scratch_root())
+# FORK-BEGIN foundation-scratch-cleanup
+    if args.scratch_directory is None:
+        _sweep_killed_run_roots(_runner_scratch_root())
+    else:
+        scratch = Path(args.scratch_directory).absolute()
+        try:
+            if any(part.is_symlink() for part in (scratch, *scratch.parents)):
+                parser.error("--scratch-directory must not contain symlink components")
+            if not scratch.is_dir():
+                parser.error("--scratch-directory must name an existing directory")
+            args.scratch_directory = str(scratch.resolve(strict=True))
+        except (OSError, ValueError, RuntimeError):
+            parser.error("--scratch-directory must name a valid existing directory")
+# FORK-END foundation-scratch-cleanup
     _dispatch_suite_work(files, args, pytest_passthrough, repo_root, _record_result, _on_done)
 
     elapsed = time.monotonic() - started

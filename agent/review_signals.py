@@ -33,10 +33,15 @@ class ReviewSignals(dict):
 def skill_review_due(agent: Any) -> bool:
     """The skill-review trigger: enough tool-calling iterations since the last skill review (or
     ``skill_manage`` call) and the agent can manage skills at all."""
+# FORK-BEGIN deferred-skill-review-1
+    from agent.tool_executor import session_can_reach_tool
+# FORK-END deferred-skill-review-1
     return (
         agent._skill_nudge_interval > 0
         and agent._iters_since_skill >= agent._skill_nudge_interval
-        and "skill_manage" in agent.valid_tool_names
+# FORK-BEGIN deferred-skill-review-2
+        and session_can_reach_tool(agent, "skill_manage")
+# FORK-END deferred-skill-review-2
     )
 
 

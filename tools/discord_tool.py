@@ -391,6 +391,23 @@ def _create_thread(
     return json.dumps({"success": True, "thread_id": thread["id"], "name": thread.get("name")})
 
 
+# FORK-BEGIN discord-actions-rename-handler
+def _rename_thread(token: str, channel_id: str, name: str, **_kwargs: Any) -> str:
+    """Modify a thread, never an unrelated channel; Discord decides permissions."""
+    if (not isinstance(channel_id, str) or not channel_id.isascii()
+            or not channel_id.isdecimal() or not 0 < int(channel_id) < 2**64):
+        return tool_error("channel_id must be a positive Discord snowflake string.")
+    if not isinstance(name, str) or not name.strip() or not 1 <= len(name) <= 100:
+        return tool_error("name must be a non-blank string of 1–100 characters.")
+    path = f"/channels/{channel_id}"
+    channel = _discord_request("GET", path, token)
+    if channel.get("type") not in (10, 11, 12):
+        return tool_error("channel_id must identify a Discord thread (type 10, 11 or 12).")
+    thread = _discord_request("PATCH", path, token, body={"name": name})
+    return json.dumps({"success": True, "thread_id": thread["id"], "name": thread.get("name")})
+
+
+# FORK-END discord-actions-rename-handler
 def _mutation(method: str, path: str, message: str):
     """Body-less write action: ``path``/``message`` are format templates over the action kwargs."""
     path_id_fields = re.findall(r"\{(\w+)\}", path)
@@ -431,6 +448,9 @@ _ACTION_MANIFEST = [
     ("unpin_message", _unpin_message, "(channel_id, message_id)", "unpin a message"),
     ("delete_message", _delete_message, "(channel_id, message_id)", "delete a message"),
     ("create_thread", _create_thread, "(channel_id, name)", "create a public thread; optional message_id anchor"),
+# FORK-BEGIN discord-actions-manifest-entry
+    ("rename_thread", _rename_thread, "(channel_id, name)", "rename an existing thread (types 10/11/12); name 1–100 characters"),
+# FORK-END discord-actions-manifest-entry
     ("add_role", _add_role, "(guild_id, user_id, role_id)", "assign a role"),
     ("remove_role", _remove_role, "(guild_id, user_id, role_id)", "remove a role"),
 ]
@@ -505,7 +525,9 @@ _SCHEMA_PROPERTIES: dict[str, Any] = {
     "role_id": {"type": "string", "description": "Discord role ID."},
     "message_id": {"type": "string", "description": "Discord message ID."},
     "query": {"type": "string", "description": "Member name prefix to search for (search_members)."},
-    "name": {"type": "string", "description": "New thread name (create_thread)."},
+# FORK-BEGIN discord-actions-name-schema
+    "name": {"type": "string", "description": "New thread name (create_thread, rename_thread; 1–100 characters)."},
+# FORK-END discord-actions-name-schema
     "limit": {
         "type": "integer",
         "minimum": 1,
@@ -580,6 +602,9 @@ _ACTION_403_HINT = {
     "unpin_message": f"{_NO_MANAGE_MESSAGES}.",
     "delete_message": f"{_NO_MANAGE_MESSAGES}, or cannot view the channel/message.",
     "create_thread": "Bot lacks CREATE_PUBLIC_THREADS in this channel, or cannot view it.",
+# FORK-BEGIN discord-actions-permission-message
+    "rename_thread": "Bot cannot view or manage this thread; renaming requires thread ownership or MANAGE_THREADS.",
+# FORK-END discord-actions-permission-message
     "add_role": (
         f"{_ROLE_HIERARCHY} Roles can only be assigned below the bot's own position in the role hierarchy."),
     "remove_role": _ROLE_HIERARCHY,

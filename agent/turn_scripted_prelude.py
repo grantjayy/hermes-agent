@@ -21,7 +21,10 @@ from agent.message_sanitization import deterministic_call_id
 from agent.transports.types import NormalizedResponse, build_tool_call
 from agent.turn_tool_round import run_tool_round
 
+# FORK-BEGIN py311-generator-alias-backport
+# Backport upstream PR 135362. Python 3.11 typing.Generator needs all three arguments.
 Prelude = Generator[tuple[str, str, dict], Optional[str], None]
+# FORK-END py311-generator-alias-backport
 
 
 def prelude_call_id(session_id: str, name: str, args: dict, index: int) -> str:

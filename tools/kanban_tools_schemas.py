@@ -527,6 +527,18 @@ KANBAN_CREATE_SCHEMA = _schema(
                 "the profile's provider and will fail if it belongs "
                 "to a different one. Requires 'model'."
         )),
+# FORK-BEGIN kanban-reasoning-backport
+        "reasoning_effort": {
+            "type": "string",
+            "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"],
+            "description": (
+                "Pin the dispatched worker's reasoning effort for this task. Passed "
+                "to the worker as --reasoning <level>; 'none' disables thinking. "
+                "Independent of 'model'. Omit to inherit the assignee profile's "
+                "agent.reasoning_effort."
+            ),
+        },
+# FORK-END kanban-reasoning-backport
     },
     ["title", "assignee"],
 )

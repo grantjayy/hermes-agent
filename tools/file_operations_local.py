@@ -1,0 +1,792 @@
+# FORK-FILE local-file-speed
+"""Bounded argv ripgrep execution for the real local terminal environment."""
+
+from __future__ import annotations
+
+from contextvars import ContextVar
+from dataclasses import dataclass
+from enum import StrEnum
+import os
+import posixpath
+import select
+import subprocess
+import sys
+import time
+from typing import Callable, Optional, Sequence
+
+from agent.search_policy import SEARCH_PRUNE_DIR_NAMES
+from terminal_backends.local import _kill_process_group_posix, _make_run_env
+from tools import context as tool_interrupt
+from tools.builtin.files.operations import ShellFileOperations
+from tools.builtin.files.models import ExecuteResult, SearchResult
+from tools.builtin.files.search import (
+    Searcher,
+    _missing_session_cwd_error,
+    _FILE_ROW_MARK,
+    _MATCH_LINE_RE,
+    _OUTPUT_MODE_FLAGS,
+    _parse_search_context_line,
+    _parse_search_output,
+    _pattern_has_regex_newline,
+    _split_tool_diagnostics,
+)
+from tools.results import get_max_bytes
+
+
+class _StopReason(StrEnum):
+    EOF = "eof"
+    ROW_LIMIT = "row_limit"
+    BYTE_LIMIT = "byte_limit"
+    TIMEOUT = "timeout"
+    INTERRUPTED = "interrupted"
+
+
+@dataclass(frozen=True)
+class _LocalRgOutcome:
+    result: ExecuteResult
+    reason: _StopReason
+    # Records dropped before retention began, so a page can start at a nonzero
+    # offset without spending the output budget on rows it will not deliver.
+    skipped: int = 0
+
+
+@dataclass
+class _LocalSearchPage(SearchResult):
+    """A bounded local page.  ``next_offset`` continues after the rows actually
+    delivered, which the upstream ``offset + limit`` hint cannot know once the
+    output budget clips a page short; ``None`` means no continuation can make
+    progress and the ``warning`` field already says how to narrow the search."""
+
+    next_offset: Optional[int] = None
+
+
+# The inherited multi-path recovery rebuilds a plain merged result from the
+# per-root pages and drops their continuation.  While the local override runs
+# that inherited recovery, every per-root result is appended here so the merged
+# page can be given a truthful continuation.  A context variable is scoped to
+# the calling context, so concurrent searches on the same owner never share it.
+_multi_path_children: ContextVar[Optional[list[SearchResult]]] = ContextVar(
+    "local_file_speed_multi_path_children", default=None
+)
+
+def continuation_hint(result: SearchResult, offset: int, limit: int) -> str:
+    """The ``_hint`` value for a truncated ``search_files`` result.  Local pages
+    advertise their own continuation; every other owner keeps the upstream text
+    byte for byte.  Empty means no offset can make progress, so the caller omits
+    ``_hint`` rather than advertise one that would skip unseen matches."""
+    if isinstance(result, _LocalSearchPage):
+        if result.next_offset is None:
+            return ""
+        next_offset = result.next_offset
+    else:
+        next_offset = offset + limit
+    # The hint is serialized INSIDE the JSON body (#90322: text appended after the
+    # JSON breaks every json.loads consumer).  The value is therefore the bare
+    # sentence: the "[Hint: ...]" wrapper belonged to the retired trailing-text
+    # presentation and would leak markup into a structured field.
+    return (
+        f"Results truncated. Use offset={next_offset} to see more, "
+        "or narrow with a more specific pattern or file_glob."
+    )
+
+
+def _payload_line(line: str) -> str:
+    """The parser's own diagnostics split applied to one output line."""
+    return _split_tool_diagnostics(line)[1]
+
+
+def _content_entry(line: str, context: int) -> bool:
+    """True for the lines ``_parse_search_output`` turns into matches: match
+    lines, plus context lines when context was requested; never ``--``."""
+    payload = _payload_line(line)
+    if not payload or payload == "--":
+        return False
+    if _MATCH_LINE_RE.match(payload):
+        return True
+    return context > 0 and _parse_search_context_line(payload) is not None
+
+
+def _listing_entry(line: str) -> bool:
+    return bool(line)
+
+
+def _narrowing_guidance(reason: _StopReason, offset: int, delivered: int) -> str:
+    cause = (
+        "the search timed out"
+        if reason is _StopReason.TIMEOUT
+        else "the output budget was exhausted"
+    )
+    if delivered:
+        # Only count mode reaches here with results: its offset widens the fetched
+        # window instead of slicing it, so no offset can page past the budget.
+        return (
+            f"Results truncated: {cause}; offset cannot page count output. "
+            "Narrow with a more specific pattern, file_glob or path."
+        )
+    return (
+        f"Results truncated: {cause} before any complete result beyond offset "
+        f"{offset} could be returned. Narrow with a more specific pattern, "
+        "file_glob or path instead of paging."
+    )
+
+
+def _multi_root_guidance(roots: int) -> str:
+    return (
+        f"Results truncated across {roots} search roots and no single offset "
+        "continues every root without skipping or repeating rows. Search one "
+        "root at a time, or narrow with a more specific pattern or file_glob."
+    )
+
+
+def _with_guidance(warning: Optional[str], guidance: str) -> str:
+    return guidance if not warning else f"{warning} {guidance}"
+
+
+def _bounded_page(
+    parsed: SearchResult,
+    outcome: _LocalRgOutcome,
+    *,
+    offset: int,
+    limit: int,
+    delivered: int,
+    paged: bool,
+) -> _LocalSearchPage:
+    """Attach the truthful continuation to a parsed page. Count mode retains the
+    prefix to preserve upstream's cumulative total, so no offset can page past
+    a byte limit there. A BYTE_LIMIT stop only proves that raw bytes exceeded the
+    budget: the refused fragment can be a diagnostic, a separator or a partial
+    record, so it marks truncation but never counts as a result."""
+    budget_stop = outcome.reason is _StopReason.BYTE_LIMIT
+    truncated = parsed.truncated or budget_stop
+    if paged:
+        progress = delivered
+    elif budget_stop:
+        progress = 0
+    else:
+        progress = limit
+    warning = parsed.warning
+    if truncated and not progress:
+        warning = _with_guidance(
+            warning,
+            _narrowing_guidance(outcome.reason, offset, len(parsed.counts)),
+        )
+    return _LocalSearchPage(
+        matches=parsed.matches,
+        files=parsed.files,
+        counts=parsed.counts,
+        total_count=outcome.skipped + parsed.total_count,
+        truncated=truncated,
+        limit_reason=parsed.limit_reason,
+        warning=warning,
+        error=parsed.error,
+        skipped_paths=parsed.skipped_paths,
+        skipped_omitted=parsed.skipped_omitted,
+        next_offset=offset + progress if progress else None,
+    )
+
+
+def _merged_continuation(
+    pages: Sequence[_LocalSearchPage], *, offset: int, limit: int, paged: bool
+) -> Optional[int]:
+    """The one offset that continues every recovered root exactly after the rows
+    the merged page showed, or None when the inherited merge (the same offset
+    applied to every root, concatenation sliced to ``limit``) cannot express one
+    without skipping or repeating rows."""
+    if not paged:
+        ends = {page.next_offset for page in pages}
+        return ends.pop() if len(ends) == 1 else None
+    room = limit
+    required: set[int] = set()
+    complete: list[int] = []
+    for page in pages:
+        rows = len(page.matches) + len(page.files)
+        shown = min(rows, room)
+        room -= shown
+        end = offset + shown
+        if page.truncated or shown < rows:
+            required.add(end)
+        else:
+            complete.append(end)
+    if len(required) != 1:
+        return None
+    end = required.pop()
+    if end <= offset or any(shown_end > end for shown_end in complete):
+        return None
+    return end
+
+
+@dataclass(frozen=True)
+class _ProcessGroupOwner:
+    """Typed adapter preserving the process-group captured at spawn."""
+
+    process: subprocess.Popen[bytes]
+    _hermes_pgid: int
+
+    @property
+    def pid(self) -> int:
+        return self.process.pid
+
+    def poll(self) -> Optional[int]:
+        return self.process.poll()
+
+    def wait(self, timeout: float | None = None) -> int:
+        return self.process.wait(timeout=timeout)
+
+    def kill(self) -> None:
+        # _kill_process_group_posix no longer lets a killpg EPERM escape: it falls
+        # back to _kill_known_pids, which calls .kill() on this adapter under
+        # contextlib.suppress(Exception).  Without this delegation the teardown is a
+        # silent no-op and the child outlives the run.
+        self.process.kill()
+
+
+def _reap_local_rg(proc: subprocess.Popen[bytes], owner: _ProcessGroupOwner, reason: _StopReason) -> None:
+    try:
+        # A normally completed child can close its pipe just before
+        # waitpid makes the exit status observable.  Give that narrow
+        # hand-off a bounded chance before group teardown, so normal
+        # 0/1/2 diagnostics retain their native status.
+        if reason is _StopReason.EOF:
+            try:
+                proc.wait(timeout=0.1)
+            except subprocess.TimeoutExpired:
+                pass
+        # EOF only describes this pipe.  A group leader may have exited
+        # while a descendant still owns stdout, or a live child may close
+        # stdout before it exits; neither is safe to leave running.
+        _kill_process_group_posix(owner)
+    except (OSError, PermissionError):
+        try:
+            proc.kill()
+        except OSError as exc:
+            raise RuntimeError(
+                f"ripgrep child {proc.pid} could not be stopped"
+            ) from exc
+    try:
+        proc.wait(timeout=2.0)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"ripgrep child {proc.pid} could not be stopped"
+        ) from exc
+
+
+
+class LocalFileOperations(ShellFileOperations):
+    """Keep upstream file operations and install the bounded local searcher."""
+
+    def __init__(self, terminal_env, cwd: str | None = None):
+        super().__init__(terminal_env, cwd)
+        self.searcher = LocalSearcher(self.shell)
+
+
+class LocalSearcher(Searcher):
+    """Keep upstream search policy while bounding the local ripgrep transport."""
+
+    def _native_search_enabled(self) -> bool:
+        return sys.platform != "win32" and self.shell.host_fs
+
+    def _path_exists_probe(self, path: str) -> ExecuteResult:
+        if not self._native_search_enabled():
+            return super()._path_exists_probe(path)
+        if os.path.isabs(path):
+            return ExecuteResult(stdout="exists" if os.path.exists(path) else "not_found")
+        cwd, usable = self.shell.session_cwd_usable()
+        if not usable:
+            return ExecuteResult(exit_code=126, cwd_error=_missing_session_cwd_error(cwd, path))
+        return ExecuteResult(
+            stdout="exists" if os.path.exists(os.path.join(cwd, path)) else "not_found"
+        )
+
+    def _run_local_rg(
+        self,
+        argv: Sequence[str],
+        *,
+        cwd: str,
+        timeout: float = 60,
+        max_lines: int,
+        merge_stderr: bool,
+        skip_records: int = 0,
+        is_record: Callable[[str], bool] = _listing_entry,
+        row_mark: str = "",
+    ) -> _LocalRgOutcome:
+        stderr_mode = (subprocess.PIPE if row_mark else subprocess.STDOUT) if merge_stderr else subprocess.DEVNULL
+        proc = subprocess.Popen(
+            list(argv),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=stderr_mode,
+            start_new_session=True,
+            cwd=cwd,
+            # The same sanitized terminal environment _run_bash gives every shell
+            # child: Hermes-managed secrets stripped, session overlay applied.
+            env=_make_run_env(self.shell.env.env),
+        )
+        if proc.stdout is None:
+            raise RuntimeError("ripgrep stdout pipe was not created")
+        # start_new_session makes the child PID its process-group ID.  Retain it
+        # before reading so native teardown can still address descendants after
+        # the leader exits and is reaped.
+        owner = _ProcessGroupOwner(proc, proc.pid)
+        output = bytearray()
+        # Retained output plus the record in flight never exceeds the output
+        # budget: bytes enter ``pending`` only after they are known to fit, so a
+        # record the budget cannot hold is refused before it is buffered, never
+        # sliced into a fabricated row.  That bound also applies to records ahead
+        # of the offset, which must be complete to classify: a single record wider
+        # than the whole budget (impossible for rg's --max-columns 2000 content
+        # under the default budget) ends the page with honest no-progress guidance.
+        pending = bytearray()
+        budget = get_max_bytes()
+        reason = _StopReason.EOF
+        skipped = 0
+        deadline = time.monotonic() + timeout
+        stdout = proc.stdout
+        stderr = proc.stderr
+        pipes = [stdout] if stderr is None else [stdout, stderr]
+        streams = pipes.copy()
+        diagnostics = bytearray()
+
+        def skips(record: bytes) -> bool:
+            # Records ahead of the requested offset are classified exactly as the
+            # parser would and dropped unretained; anything else flows through.
+            if skipped >= skip_records:
+                return False
+            return is_record(
+                record.decode("utf-8", errors="replace").removesuffix("\n")
+            )
+
+        def admit(record: bytes) -> Optional[_StopReason]:
+            nonlocal skipped, max_lines
+            if skips(record):
+                skipped += 1
+                return None
+            if max_lines <= 0:
+                return _StopReason.ROW_LIMIT
+            output.extend(record)
+            max_lines -= 1
+            return None
+
+        try:
+            while streams:
+                if tool_interrupt.is_interrupted():
+                    reason = _StopReason.INTERRUPTED
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    reason = _StopReason.TIMEOUT
+                    break
+                ready, _, _ = select.select(streams, [], [], min(0.05, remaining))
+                if not ready:
+                    continue
+                # Fixed-size scratch read; records are admitted from it one at a
+                # time so the chunk is never copied wholesale into ``pending``.
+                pipe = ready[-1]
+                chunk = os.read(pipe.fileno(), 65536)
+                if pipe is stderr:
+                    # The shared parser marks stdout rows, never diagnostics.
+                    if not chunk:
+                        streams.remove(pipe)
+                    elif len(diagnostics) + len(output) + len(pending) + len(chunk) > budget:
+                        reason = _StopReason.BYTE_LIMIT
+                        break
+                    else:
+                        diagnostics.extend(chunk)
+                    continue
+                if not chunk:
+                    streams.remove(pipe)
+                    if pending:
+                        # A genuinely unterminated final record is one record.
+                        record = bytes(pending)
+                        pending.clear()
+                        stop = admit(record)
+                        if stop is not None:
+                            reason = stop
+                            break
+                    continue
+                position = 0
+                while position < len(chunk):
+                    newline = chunk.find(b"\n", position)
+                    end = len(chunk) if newline < 0 else newline + 1
+                    if len(diagnostics) + len(output) + len(pending) + (end - position) > budget:
+                        reason = _StopReason.BYTE_LIMIT
+                        break
+                    pending.extend(chunk[position:end])
+                    position = end
+                    if newline < 0:
+                        break
+                    # Hand the complete record over before admitting it, so the
+                    # bytes are never counted in both buffers at once.
+                    record = bytes(pending)
+                    pending.clear()
+                    stop = admit(record)
+                    if stop is not None:
+                        reason = stop
+                        break
+                if reason is not _StopReason.EOF:
+                    break
+        finally:
+            # A timeout keeps the partial record the way ``head`` would: only
+            # when it is past the offset and inside the requested row window.
+            # Hand it out of ``pending`` first, as admission does, so the bytes
+            # are never retained in both buffers at once.
+            partial = bytes(pending)
+            pending.clear()
+            if (
+                reason is _StopReason.TIMEOUT
+                and partial
+                and not row_mark  # a partial file name is not a valid path
+                and skipped >= skip_records
+                and max_lines > 0
+            ):
+                output.extend(partial)
+            try:
+                _reap_local_rg(proc, owner, reason)
+            finally:
+                for stream in pipes:
+                    stream.close()
+        exit_code = 124 if reason is _StopReason.TIMEOUT else proc.returncode
+        text = output.decode("utf-8", errors="replace")
+        if row_mark:
+            rows = "\n".join(row_mark + row for row in text.split("\n") if row)
+            diagnostic_text = diagnostics.decode("utf-8", errors="replace").rstrip("\n")
+            text = "\n".join(filter(None, (diagnostic_text, rows)))
+        return _LocalRgOutcome(
+            ExecuteResult(text, exit_code),
+            reason,
+            skipped,
+        )
+
+    def _search_content(
+        self,
+        pattern: str,
+        path: str,
+        file_glob: Optional[str],
+        limit: int,
+        offset: int,
+        output_mode: str,
+        context: int,
+    ) -> SearchResult:
+        if not self._native_search_enabled() or not self.shell.has_command("rg"):
+            result = super()._search_content(
+                pattern, path, file_glob, limit, offset, output_mode, context
+            )
+        else:
+            # Same rg branch as the inherited wrapper, except that the zero-match
+            # steering probes need a COMPLETE empty page: a page the budget or
+            # clock cut short before any result is not evidence of zero matches,
+            # so it keeps its narrowing guidance instead of a misleading hint.
+            result = self._search_with_rg(
+                pattern,
+                path,
+                file_glob,
+                limit,
+                offset,
+                output_mode,
+                context,
+                rg_executable=self.shell.resolve_command("rg") or "rg",
+            )
+            if (
+                not result.error
+                and not result.truncated
+                and result.total_count == 0
+                and not result.matches
+                and not result.files
+                and not result.counts
+            ):
+                try:
+                    hint = self._zero_match_probe(pattern, path, file_glob)
+                except Exception:
+                    # Inherited wrapper behaviour: a failed steering probe never
+                    # turns a completed zero-match search into an error.
+                    hint = None
+                if hint:
+                    result.warning = _with_guidance(result.warning, hint)
+        children = _multi_path_children.get()
+        if children is not None:
+            children.append(result)
+        return result
+
+    def _try_multi_path_search(
+        self,
+        pattern: str,
+        path: str,
+        target: str,
+        file_glob: Optional[str],
+        limit: int,
+        offset: int,
+        output_mode: str,
+        context: int,
+        order: str = "discovery",
+    ) -> Optional[SearchResult]:
+        if not self._native_search_enabled() or target == "files":
+            # Filename recovery is one global traversal whose page already
+            # carries its continuation; the shell path keeps the upstream hint.
+            return super()._try_multi_path_search(
+                pattern, path, target, file_glob, limit, offset, output_mode, context, order
+            )
+        children: list[SearchResult] = []
+        token = _multi_path_children.set(children)
+        try:
+            merged = super()._try_multi_path_search(
+                pattern, path, target, file_glob, limit, offset, output_mode, context, order
+            )
+        finally:
+            _multi_path_children.reset(token)
+        if merged is None or merged.error or not merged.truncated:
+            return merged
+        pages = [child for child in children if isinstance(child, _LocalSearchPage)]
+        if len(pages) != len(children):
+            # The grep fallback produced plain results: upstream continuation.
+            return merged
+        next_offset = _merged_continuation(
+            pages, offset=offset, limit=limit, paged=output_mode != "count"
+        )
+        warning = merged.warning
+        if next_offset is None:
+            warning = _with_guidance(warning, _multi_root_guidance(len(pages)))
+        return _LocalSearchPage(
+            matches=merged.matches,
+            files=merged.files,
+            counts=merged.counts,
+            total_count=merged.total_count,
+            truncated=True,
+            limit_reason=merged.limit_reason,
+            warning=warning,
+            next_offset=next_offset,
+        )
+
+    def _search_with_rg(
+        self,
+        pattern: str,
+        path: str,
+        file_glob: Optional[str],
+        limit: int,
+        offset: int,
+        output_mode: str,
+        context: int,
+        rg_executable: Optional[str] = None,
+    ) -> SearchResult:
+        if not self._native_search_enabled():
+            return super()._search_with_rg(
+                pattern,
+                path,
+                file_glob,
+                limit,
+                offset,
+                output_mode,
+                context,
+                rg_executable,
+            )
+        executable = rg_executable or self.shell.resolve_command("rg")
+        if not executable:
+            return SearchResult(error="Content search requires ripgrep (rg).")
+        argv = [executable, "--line-number", "--no-heading", "--with-filename"]
+        if output_mode not in ("files_only", "count"):
+            argv.extend(("--max-columns", "2000", "--max-columns-preview"))
+        multiline = _pattern_has_regex_newline(pattern)
+        if multiline:
+            argv.append("--multiline")
+        if context > 0:
+            argv.extend(("-C", str(context)))
+        for item in self._macos_search_exclusions(path):
+            argv.extend(("--glob", f"!{item}/**"))
+        if file_glob:
+            argv.extend(("--glob", file_glob))
+        if output_mode in _OUTPUT_MODE_FLAGS:
+            argv.append(_OUTPUT_MODE_FLAGS[output_mode])
+        argv.extend(("-e", pattern, "--", path))
+        # The parser needs one extra row to tell an exact-size page from a partial page.
+        paged = output_mode != "count"
+        files_only = output_mode == "files_only"
+        cwd, refusal = self._rg_spawn_cwd(argv)
+        if refusal:
+            return SearchResult(error=refusal)
+        outcome = self._run_local_rg(
+            argv,
+            cwd=cwd,
+            max_lines=limit + (0 if paged else offset) + 1 + (200 if context > 0 else 0),
+            merge_stderr=True,
+            skip_records=offset if paged else 0,
+            is_record=_listing_entry if files_only else lambda line: _content_entry(line, context),
+            row_mark=_FILE_ROW_MARK if files_only else "",
+        )
+        if outcome.reason is _StopReason.INTERRUPTED:
+            return SearchResult(
+                error="Search interrupted before completion.", total_count=0
+            )
+        note = (
+            "Pattern contains \\n — multiline mode (-U) was enabled automatically so the regex can match across line boundaries."
+            if multiline
+            else None
+        )
+        parsed = _parse_search_output(
+            outcome.result,
+            output_mode,
+            limit,
+            0 if paged else offset,
+            context,
+            warning=note,
+        )
+        if parsed.error:
+            return parsed
+        return _bounded_page(
+            parsed,
+            outcome,
+            offset=offset,
+            limit=limit,
+            delivered=len(parsed.matches) + len(parsed.files),
+            paged=paged,
+        )
+
+    def _search_files_rg(
+        self,
+        pattern: str,
+        path: str | list[str],
+        limit: int,
+        offset: int,
+        order: str = "discovery",
+        rg_executable: Optional[str] = None,
+    ) -> SearchResult:
+        if not self._native_search_enabled():
+            return super()._search_files_rg(
+                pattern, path, limit, offset, order, rg_executable
+            )
+        roots = [path] if isinstance(path, str) else path
+        executable = rg_executable or self.shell.resolve_command("rg")
+        if not executable:
+            return SearchResult(error="File search requires ripgrep (rg).")
+        if order == "modified":
+            error = self._modified_rg_capability_error(executable)
+            if error:
+                return SearchResult(error=error)
+        glob = (
+            f"*{pattern}"
+            if "/" not in pattern and not pattern.startswith("*")
+            else pattern
+        )
+        exclusions = self._effective_macos_search_exclusions(roots)
+        cwd = self.shell.cwd
+        scoped_common: Optional[str] = None
+        command_roots = roots
+        if (
+            len(roots) > 1
+            and exclusions
+            and all(not root.startswith("\\") and ":" not in root for root in roots)
+        ):
+            absolute_roots = [
+                posixpath.normpath(
+                    root if posixpath.isabs(root) else posixpath.join(cwd, root)
+                )
+                for root in roots
+            ]
+            scoped_common = posixpath.commonpath(absolute_roots)
+            command_roots = [
+                posixpath.relpath(root, scoped_common) for root in absolute_roots
+            ]
+            exclusion_globs = [
+                f"!{posixpath.relpath(absolute, scoped_common)}/**"
+                for _root, _relative, absolute in exclusions
+            ]
+        else:
+            exclusion_globs = [
+                f"!{relative}/**" for _root, relative, _absolute in exclusions
+            ]
+        argv = [executable, "--files"]
+        if order == "modified":
+            argv.append("--sortr=modified")
+        argv.extend(("-g", glob))
+        for exclusion in dict.fromkeys(exclusion_globs):
+            argv.extend(("--glob", exclusion))
+        argv.append("--")
+        spawn_cwd, refusal = self._rg_spawn_cwd([*argv, *roots])
+        if refusal:
+            return SearchResult(error=refusal)
+        argv.extend(command_roots)
+        outcome = self._run_local_rg(
+            argv,
+            cwd=scoped_common or spawn_cwd,
+            max_lines=limit + 1,
+            merge_stderr=False,
+            skip_records=offset,
+            is_record=_listing_entry,
+        )
+        if outcome.reason is _StopReason.INTERRUPTED:
+            return SearchResult(
+                error="Search interrupted before completion.", total_count=0
+            )
+        if outcome.reason in (_StopReason.ROW_LIMIT, _StopReason.BYTE_LIMIT):
+            exit_code = 0
+        else:
+            exit_code = outcome.result.exit_code
+        if exit_code not in (0, 1, 124):
+            if order == "modified":
+                return SearchResult(
+                    error=(
+                        "Exact modification-time order failed; ripgrep 14+ is "
+                        "required. Upgrade ripgrep or use order='discovery'."
+                    )
+                )
+            return SearchResult(error="File search failed while running ripgrep.")
+        files = [line for line in outcome.result.stdout.splitlines() if line]
+        if scoped_common:
+            files = [
+                item
+                if posixpath.isabs(item)
+                else posixpath.normpath(posixpath.join(scoped_common, item))
+                for item in files
+            ]
+        listing = SearchResult(
+            files=files[:limit],
+            total_count=len(files),
+            truncated=len(files) > limit or outcome.reason is not _StopReason.EOF,
+            limit_reason="search_timeout"
+            if outcome.reason is _StopReason.TIMEOUT
+            else None,
+        )
+        return _bounded_page(
+            listing,
+            outcome,
+            offset=offset,
+            limit=limit,
+            delivered=len(listing.files),
+            paged=True,
+        )
+
+    def _zero_match_probe(
+        self, pattern: str, path: str, file_glob: Optional[str]
+    ) -> Optional[str]:
+        if not self._native_search_enabled():
+            return super()._zero_match_probe(pattern, path, file_glob)
+        executable = self.shell.resolve_command("rg")
+        if not executable:
+            return super()._zero_match_probe(pattern, path, file_glob)
+        for flags, template in self._ZERO_MATCH_PROBES:
+            argv = [executable, *flags.split(), "--count-matches"]
+            if file_glob:
+                argv.extend(("--glob", file_glob))
+            if flags.startswith("--hidden"):
+                for name in sorted(SEARCH_PRUNE_DIR_NAMES):
+                    argv.extend(("--glob", f"!{name}/**", "--glob", f"!**/{name}/**"))
+            argv.extend(("-e", pattern, "--", path))
+            cwd, refusal = self._rg_spawn_cwd(argv)
+            if refusal:
+                return None
+            outcome = self._run_local_rg(
+                argv,
+                cwd=cwd,
+                timeout=30,
+                max_lines=50,
+                merge_stderr=False,
+            )
+            totals = [
+                (line.rpartition(":")) for line in outcome.result.stdout.splitlines()
+            ]
+            matches = [(item[0], int(item[2])) for item in totals if item[2].isdigit()]
+            total = sum(count for _path, count in matches)
+            if total:
+                extra = len(matches) - 5
+                paths = ", ".join(item[0] for item in matches[:5]) + (
+                    f" (+{extra} more)" if extra > 0 else ""
+                )
+                return template.format(total=total, n=len(matches), paths=paths)
+        return None

@@ -571,6 +571,12 @@ try:
                 _early_redact = _early_sec_cfg.get("redact_secrets")
                 if _early_redact is not None:
                     os.environ["HERMES_REDACT_SECRETS"] = str(_early_redact).lower()
+# FORK-BEGIN redact-phones-toggle-bridge
+        if "HERMES_REDACT_PHONES" not in os.environ:
+            _early_sec_cfg = _early_cfg_raw.get("security", {})
+            if isinstance(_early_sec_cfg, dict) and _early_sec_cfg.get("redact_phones") is not None:
+                os.environ["HERMES_REDACT_PHONES"] = str(_early_sec_cfg["redact_phones"]).lower()
+# FORK-END redact-phones-toggle-bridge
         _early_net_cfg = _early_cfg_raw.get("network", {})
         if isinstance(_early_net_cfg, dict) and _early_net_cfg.get("force_ipv4"):
             _FORCE_IPV4_EARLY = True

@@ -770,7 +770,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "reasoning_effort": "",
             "language": "",
         },
-        "memory_query_rewrite": _aux(8, reasoning_effort=False),
+# FORK-BEGIN retrieval-route-defaults
+        # Retrieval query rewrite (hermes-query-expansion): pinned to a dedicated Cerebras route.
+        # A fast small model beats the main model here: sub-second, no main-model quota, and the
+        # 8 s default timeout was tripping on frontier-model latency. Falls back per fallback_chain.
+        "memory_query_rewrite": _aux(
+            10, reasoning_effort=False, provider="custom", model="gpt-oss-120b",
+            base_url="https://api.cerebras.ai/v1", key_env="CEREBRAS_API_KEY",
+            fallback_chain=[{"provider": "custom", "model": "gemma-4-31b-it", "base_url": "https://api.cerebras.ai/v1", "key_env": "CEREBRAS_API_KEY", "timeout": 10}],
+        ),
+# FORK-END retrieval-route-defaults
         "tts_audio_tags": _aux(30),
         "voice_chat": _aux(120),  # agent/voice_turn_route.py; unset = session model and reasoning
         # Kanban: triage_specifier expands a Triage one-liner into a spec; kanban_decomposer a JSON graph.
@@ -1715,6 +1724,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # dials them instead of rejecting them as private. Empty = normal private-address verdict.
         "fake_ip_ranges": [],
         "redact_secrets": True,
+# FORK-BEGIN redact-phones-toggle-default
+        "redact_phones": True,  # false: E.164 phone numbers stay readable; read once at startup
+# FORK-END redact-phones-toggle-default
         "redact_phone_numbers": True,  # false: E.164 numbers shown in replies/chat only, never other secrets
         # Ack for unattended model overrides on a vendor-trains-on-prompts tier (startup still warns).
         "allow_data_training_tiers_noninteractive": False,
@@ -1954,6 +1966,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
             # Absolute cap on the embedded listing in tokens (chars/4), regardless of context size.
             # Range 200..60000.
             "listing_max_tokens": 4000,
+# FORK-BEGIN tool-search-listing-groups
+            # Listing groups (the headings in the listing, e.g. "kanban", "github") that always list
+            # their tool names; every other group collapses into one shared line. null = collapse the
+            # largest groups first until the listing fits listing_max_tokens.
+            "listing_groups": None,
+# FORK-END tool-search-listing-groups
             # Tools replaced by the bridge by default. This list intentionally includes cold,
             # event-triggered built-ins; an explicit list replaces it wholesale and [] keeps every
             # tool eager. The runtime fallback in tools/deferral.py derives from this value.
@@ -2210,6 +2228,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # edit is sent as a fresh message so the timestamp reflects completion.
         "fresh_final_after_seconds": 0.0,
     },
+# FORK-BEGIN session-search-cross-profile-reads-default
+    # true: under a multiplexed gateway this profile may read other profiles' sessions, like default.
+    "session_search": {"cross_profile_reads": False},
+# FORK-END session-search-cross-profile-reads-default
     # Automatic cleanup of ~/.hermes/state.db, which otherwise grows without bound and slows FTS5
     # inserts, /resume listing, and insights queries.
     "sessions": {

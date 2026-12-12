@@ -32,7 +32,9 @@ from hermes_cli.config_defaults import DEFAULT_CONFIG
 from tools.registry import tool_error
 from tools.toolsets import _HERMES_CORE_TOOLS, CLIENT_SURFACE_TOOLSETS, TOOLSET_SESSION_PLATFORMS
 from tools.tool_search_catalog import (
-    BRIDGE_TOOL_NAMES, CHARS_PER_TOKEN, TOOL_CALL_NAME, TOOL_DESCRIBE_NAME, TOOL_SEARCH_NAME,
+# FORK-BEGIN provider-tool-deferral-3
+    BRIDGE_TOOL_NAMES, CHARS_PER_TOKEN, SOURCE_NAME_KEY, TOOL_CALL_NAME, TOOL_DESCRIBE_NAME, TOOL_SEARCH_NAME,
+# FORK-END provider-tool-deferral-3
     CatalogEntry, _fn, _listing_group_label, _registry_entry, _registry_toolset,
     build_catalog, build_catalog_listing_with_form, hidden_declared_sources, search_catalog)
 from tools.connectors import CONNECTOR_BATCH_SENTINEL, is_connector_name
@@ -133,7 +135,10 @@ def _validation_error(message: str, *, path: str, constraint: str, parameters: A
         hint="Retry tool_call with 'arguments' matching the parameters schema above.")
 
 
-def validate_deferred_call_args(name: str, args: dict[str, Any]) -> Optional[str]:
+# FORK-BEGIN provider-tool-deferral-schema
+def validate_deferred_call_args(name: str, args: dict[str, Any],
+                                schema: Optional[dict[str, Any]] = None) -> Optional[str]:
+# FORK-END provider-tool-deferral-schema
     """Validate ``tool_call`` arguments against the deferred tool's schema. Models invoke
     deferred tools "blind" (schema unseen) and omit required args; without this, the opaque
     downstream failure makes cheap models loop. Required-field probe first, then the same
@@ -146,10 +151,13 @@ def validate_deferred_call_args(name: str, args: dict[str, Any]) -> Optional[str
     ``arguments: object`` bridge. See #5149.
     """
     try:
-        from tools.registry import registry as _registry
-        # The schema tool_describe served, dynamic overrides included (ElevenLabs drops `text`).
-        served = _registry.get_definitions({name}, quiet=True)
-        schema = served[0] if served else _registry.get_schema(name)
+# FORK-BEGIN provider-tool-deferral-2-schema
+        if schema is None:
+            from tools.registry import registry as _registry
+            # The schema tool_describe served, dynamic overrides included (ElevenLabs drops `text`).
+            served = _registry.get_definitions({name}, quiet=True)
+            schema = served[0] if served else _registry.get_schema(name)
+# FORK-END provider-tool-deferral-2-schema
         if not isinstance(schema, dict):
             return None
         fn = schema.get("function") if schema.get("type") == "function" else schema
@@ -357,6 +365,10 @@ class ToolSearchConfig:
     listing_max_tokens: int = 4000  # budget = min(this, threshold_pct% of context)
     # None = curated default; an explicit list replaces it wholesale ([] = defer no core tools).
     defer_tools: Optional[frozenset] = None
+# FORK-BEGIN tool-search-listing-groups
+    # None = collapse by size; a list names the listing groups that show tool names, the rest collapse.
+    listing_groups: Optional[frozenset] = None
+# FORK-END tool-search-listing-groups
 
     @property
     def effective_defer_tools(self) -> frozenset:
@@ -378,6 +390,14 @@ class ToolSearchConfig:
                 "(e.g. [todo_list, computer_use]; [] keeps every tool eager) - "
                 "using the curated default set.", defer_raw)
             defer_raw = None
+# FORK-BEGIN tool-search-listing-groups-2
+        groups_raw = raw.get("listing_groups")
+        if groups_raw is not None and not isinstance(groups_raw, (list, tuple, set)):
+            logger.warning(
+                "tools.tool_search.listing_groups is %r, expected a YAML list of group names "
+                "(e.g. [kanban, github]) - collapsing groups by size.", groups_raw)
+            groups_raw = None
+# FORK-END tool-search-listing-groups-2
         return cls(
             enabled=_tri_state(raw.get("enabled", "auto")),
             threshold_pct=max(0.0, min(100.0, _safe_float(raw.get("threshold_pct"), 5.0))),
@@ -386,8 +406,14 @@ class ToolSearchConfig:
             max_search_limit=max_search_limit,
             listing=_tri_state(raw.get("listing", "auto")),
             listing_max_tokens=_clamped_int(raw.get("listing_max_tokens"), 4000, 200, 60000),
-            defer_tools=(frozenset(str(n).strip() for n in defer_raw if str(n).strip())
-                         if isinstance(defer_raw, (list, tuple, set)) else None))
+# FORK-BEGIN tool-search-listing-groups-3
+            defer_tools=_name_set(defer_raw), listing_groups=_name_set(groups_raw))
+
+
+def _name_set(raw: Optional[Any]) -> Optional[frozenset]:
+    """A YAML list of names as a frozenset of stripped non-empty strings; None stays None."""
+    return None if raw is None else frozenset(str(n).strip() for n in raw if str(n).strip())
+# FORK-END tool-search-listing-groups-3
 
 
 _TRI_STATE_ALIASES = {"true": "on", "1": "on", "yes": "on", "false": "off", "0": "off", "no": "off"}
@@ -449,6 +475,10 @@ def is_deferrable_tool_name(name: str, defer_tools: Optional[frozenset] = None) 
     """True if a tool is *eligible* for deferral: named in ``defer_tools`` (curated set or
     user override), OR an MCP tool, OR neither core nor a session-gated GUI surface (i.e. a
     plugin tool). Bridge names never defer."""
+# FORK-BEGIN skill-interface
+    if name == "skill_query":
+        return False
+# FORK-END skill-interface
     if name in BRIDGE_TOOL_NAMES:
         return False
     if defer_tools is not None and name in defer_tools:
@@ -663,7 +693,9 @@ def assemble_tool_defs(tool_defs: list[dict[str, Any]], *, context_length: Optio
     listing_budget = listing_token_budget(config, context_length)
     if config.listing != "off":
         listing, listing_form = build_catalog_listing_with_form(
-            deferrable, max_tokens=listing_budget)
+# FORK-BEGIN tool-search-listing-groups-4
+            deferrable, max_tokens=listing_budget, shown=config.listing_groups)
+# FORK-END tool-search-listing-groups-4
     bridge = bridge_tool_schemas(len(deferrable), listing=listing, listing_form=listing_form,
                                  connections_granted=connections_granted)
     tier = 1 if listing_form in ("full", "names", "mixed") else 2
@@ -847,6 +879,47 @@ def scoped_deferrable_names(tool_defs: list[dict[str, Any]]) -> frozenset[str]:
                      if n and is_deferrable_tool_name(n, defer_tools))
 
 
+# FORK-BEGIN provider-tool-deferral
+def post_build_tool_sources(agent: Any, engine_names: Iterable[str]) -> dict[str, str]:
+    """Owning plugin name per memory-provider / context-engine tool, for catalog grouping."""
+    owner_names = getattr(getattr(agent, "_memory_manager", None), "get_tool_owner_names", None)
+    sources = owner_names() if callable(owner_names) else {}
+    engine = getattr(getattr(agent, "context_compressor", None), "name", "")
+    return {**sources, **{name: engine for name in engine_names if isinstance(engine, str) and engine}}
+
+
+def defer_post_build_tools(tool_defs: list[dict[str, Any]], *,
+                           enabled_toolsets: Optional[list[str]] = None,
+                           disabled_toolsets: Optional[list[str]] = None,
+                           sources: Optional[dict[str, str]] = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Fold non-registry tools named in ``defer`` into the Tool Search bridge (#110341).
+    ``sources`` names each tool's plugin so the catalog groups it there, not under ``other``."""
+    config = load_config()
+    if config.enabled == "off":
+        return tool_defs, []
+    deferred = [td for td in tool_defs
+                if (name := _fn(td).get("name", "")) not in BRIDGE_TOOL_NAMES
+                and _registry_entry(name) is None
+                and is_deferrable_tool_name(name, config.effective_defer_tools)]
+    if not deferred:
+        return tool_defs, []
+    kept = [td for td in tool_defs if td not in deferred and _fn(td).get("name", "") not in BRIDGE_TOOL_NAMES]
+    owners = sources or {}
+    deferred = [{**td, SOURCE_NAME_KEY: owners[name]} if (name := _fn(td).get("name", "")) in owners else td
+                for td in deferred]
+    from tools.schemas import get_tool_definitions
+
+    raw = get_tool_definitions(
+        enabled_toolsets=enabled_toolsets, disabled_toolsets=disabled_toolsets,
+        quiet_mode=True, skip_tool_search_assembly=True) or []
+    registry_deferred = classify_tools(raw, config.effective_defer_tools)[1]
+    assembly = assemble_tool_defs(
+        kept + registry_deferred + deferred,
+        context_length=_resolve_active_context_length(), config=config)
+    return assembly.tool_defs, deferred
+
+
+# FORK-END provider-tool-deferral
 def out_of_scope_reason(name: str) -> Optional[str]:
     """Fail-fast reason for a registered session-gated GUI tool outside this session's
     scope (#120413). The generic scope block ("not available ... Use tool_search") sends
@@ -926,6 +999,9 @@ __all__ = [
     "build_catalog",
     "build_catalog_listing_with_form",
     "classify_tools",
+# FORK-BEGIN provider-tool-deferral-2
+    "defer_post_build_tools",
+# FORK-END provider-tool-deferral-2
     "dispatch_tool_describe",
     "dispatch_tool_search",
     "estimate_tokens_from_schemas",

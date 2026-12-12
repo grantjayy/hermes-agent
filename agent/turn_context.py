@@ -41,6 +41,9 @@ from agent.image_token_cost import bind_image_token_cost
 from tools.connectors.data_use import record_data_use
 from agent.usage_anchor import anchored_context_tokens, restore_usage_anchor
 from agent.turn_author import parse_turn_author
+# FORK-BEGIN retrieval-imports
+from agent.retrieval_query import RetrievalQuery, expand_for_turn, is_human_turn, eligible_consumers
+# FORK-END retrieval-imports
 
 logger = logging.getLogger(__name__)
 
@@ -935,6 +938,10 @@ def _withhold_blocked_prompt(agent: Any, turn_user_msg: dict[str, Any], typed: A
 def _collect_pre_llm_call_context(
     agent: Any, *, effective_task_id: str, turn_id: str, original_user_message: Any,
     messages: list[Any], conversation_history: Optional[list[Any]], blocks: Optional[list[str]] = None,
+# FORK-BEGIN retrieval-pre-llm-def
+    retrieval_query: Optional[RetrievalQuery] = None, available_tools: frozenset[str] = frozenset(),
+    is_user_turn: bool = False,
+# FORK-END retrieval-pre-llm-def
 ) -> str:
     """Run ``pre_llm_call`` plugins; their context is injected into the user message
     (never the system prompt). Oversized per-hook context is spilled to disk so a
@@ -957,6 +964,11 @@ def _collect_pre_llm_call_context(
             platform=getattr(agent, "platform", None) or "",
             parent_session_id=getattr(agent, "_parent_session_id", None) or "",
             sender_id=getattr(agent, "_user_id", None) or "",
+# FORK-BEGIN retrieval-pre-llm-payload
+            retrieval_query=retrieval_query,
+            available_tools=available_tools,
+            is_user_turn=is_user_turn,
+# FORK-END retrieval-pre-llm-payload
         )
         try:
             # Spill oversized per-hook context to disk so a runaway plugin can't inflate every subsequent
@@ -1085,9 +1097,12 @@ def _previous_user_message_text(conversation_history: Optional[list[Any]]) -> st
     return ""
 
 
+# FORK-BEGIN retrieval-memory-def
 def _memory_turn_start_and_prefetch(
-    agent: Any, original_user_message: Any, turn_author: Optional[dict[str, Any]], previous_message: str,
+    agent: Any, original_user_message: Any, turn_author: Optional[dict[str, Any]] = None,
+    previous_message: str = "", *, retrieval_query: Optional[RetrievalQuery] = None,
 ) -> str:
+# FORK-END retrieval-memory-def
     """Notify memory providers of the new turn, then prefetch external memory once
     before the tool loop (skipped on trivial prompts with no semantic signal).
     Returns the prefetch text (``""`` when nothing was injected)."""
@@ -1097,13 +1112,16 @@ def _memory_turn_start_and_prefetch(
     # The author rides along so a provider can attribute THIS turn, not whoever opened the session.
     _author = turn_author if isinstance(turn_author, dict) else {}
     with suppress(Exception):
+# FORK-BEGIN retrieval-memory-call
         agent._memory_manager.on_turn_start(
             agent._user_turn_count, _query,
             model=getattr(agent, "model", "") or "",
             author_id=_author.get("id") or None, author_name=_author.get("name") or None,
             author_is_bot=bool(_author.get("is_bot")),
             previous_message=previous_message,
+            **({"retrieval_query": retrieval_query} if retrieval_query is not None else {}),
         )
+# FORK-END retrieval-memory-call
     ext_prefetch_cache = ""
     with suppress(Exception):
         if not is_trivial_prompt(_query):
@@ -1382,11 +1400,26 @@ def build_turn_context(
 
     # Before turn-start compaction: its summary request quotes recent user turns, this one included,
     # so a vetoed prompt skips it (the turn makes no model call at all).
+# FORK-BEGIN retrieval-turn-expand
+    _bind_interrupt_scope(agent, ra)
+    current_row = messages[current_turn_user_idx] if 0 <= current_turn_user_idx < len(messages) else None
+    is_user_turn = is_human_turn(current_row)
+    sidecar_possible = not moa_active and getattr(agent, "api_mode", None) != "codex_app_server"
+    retrieval_query = expand_for_turn(
+        agent, current_row=current_row, original=original_user_message, turn_id=turn_id,
+        messages=messages, current_turn_user_idx=current_turn_user_idx,
+        sidecar_possible=sidecar_possible, consumers=eligible_consumers(agent),
+    )
+# FORK-END retrieval-turn-expand
     _blocks: list[str] = []
     plugin_user_context = _collect_pre_llm_call_context(
         agent, effective_task_id=effective_task_id, turn_id=turn_id,
         original_user_message=original_user_message, messages=messages,
         conversation_history=conversation_history, blocks=_blocks,
+# FORK-BEGIN retrieval-pre-llm-call
+        retrieval_query=retrieval_query, available_tools=frozenset(agent.valid_tool_names),
+        is_user_turn=is_user_turn,
+# FORK-END retrieval-pre-llm-call
     )
     plugin_block_message = _blocks[0] if _blocks else ""  # first veto wins
     compaction = CompactionOutcome(
@@ -1409,10 +1442,14 @@ def build_turn_context(
         agent, messages, current_turn_user_idx, plugin_user_context
     )
 
-    _bind_interrupt_scope(agent, ra)
+# FORK-BEGIN retrieval-interrupt-bind
+# FORK-END retrieval-interrupt-bind
     # A vetoed prompt never leaves the host: no external-memory prefetch, no titling call.
+# FORK-BEGIN retrieval-memory-prefetch-call
     ext_prefetch_cache = "" if plugin_block_message else _memory_turn_start_and_prefetch(
-        agent, original_user_message, turn_author, previous_user_message)
+        agent, original_user_message, turn_author, previous_user_message, retrieval_query=retrieval_query
+    )
+# FORK-END retrieval-memory-prefetch-call
 
     # Title the session now: titling depends only on the user's ask (before any injected
     # context lands on list content), so it runs concurrently with the turn. Daemon thread,

@@ -566,6 +566,18 @@ class GatewayTurnPrepareMixin:
         from gateway.run_loop_acceptance import loop_tick_is_current
         if not await loop_tick_is_current(self, event, session_entry.session_id):
             return  # its /loop was stopped or replaced while the tick waited in the queue
+# FORK-BEGIN gateway-human-turn-unarchive
+        # A closed Discord thread archives its session, and the person's next message there resumes that
+        # same session, so it must show in the session lists again. Self-injected turns
+        # (internal=True: process completions, cron, wakes) leave the archive alone.
+        if not getattr(event, "internal", False) and (store := self.persistence) is not None:
+            try:
+                row = await store.aio.sessions.get(session_entry.session_id)
+                if row is not None and row.archived:
+                    await store.aio.sessions.set_archived(session_entry.session_id, False)
+            except Exception:
+                logger.debug("Failed to un-archive session %s", session_entry.session_id, exc_info=True)
+# FORK-END gateway-human-turn-unarchive
         return source, session_entry, session_key
 
     async def _hmwa_heal_telegram_topic_binding(self, source, session_entry, session_key):

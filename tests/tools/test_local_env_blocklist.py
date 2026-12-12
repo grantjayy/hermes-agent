@@ -660,6 +660,39 @@ def test_runtime_provenance_is_independent_of_aliases_and_virtual_env(child_env,
     assert base["VIRTUAL_ENV"] == str(user_venv)
 
 
+# FORK-BEGIN execute-code-child-pythonpath-generation-regression
+def test_booted_generation_is_stripped_after_pm_commits_a_newer_one(child_env, monkeypatch):
+    """A long-lived gateway's PYTHONPATH names the generation it booted on. After PM commits a
+    newer generation, the booted one is no longer selected but still Hermes-owned: leaked into a
+    child Python of another version it loads 3.14 compiled extensions (onnxruntime dlopen crash)."""
+    from pm.environments import runtime_facts_path
+    state = child_env / "state"
+
+    def generation(name: str) -> tuple[Path, Path]:
+        venv = state / "environments" / name / "venv"
+        site = venv / ("Lib/site-packages" if os.name == "nt" else "lib/python3.14/site-packages")
+        site.mkdir(parents=True)
+        (venv / "pyvenv.cfg").write_text("version = 3.14\n", encoding="utf-8")
+        return venv, site
+
+    _booted_venv, booted_site = generation("booted")
+    committed_venv, committed_site = generation("committed")
+    monkeypatch.setattr("pm.environments.install_state_dir", lambda repo: state)
+    facts = runtime_facts_path(Path(__file__).resolve().parents[2])
+    facts.parent.mkdir(parents=True, exist_ok=True)
+    facts.write_text(json.dumps({"packages": {"venv": {"environment": str(committed_venv)}}}),
+                     encoding="utf-8")
+    monkeypatch.setattr(local, "_in_venv", False)
+    monkeypatch.setattr(local, "_hermes_site_packages", None)
+    monkeypatch.setattr(local, "_hermes_repo_root_aliases", ())
+    user_lib = child_env / "user-lib"
+    nested = booted_site / "not-owned-descendant"
+    env = {"PYTHONPATH": os.pathsep.join(map(str, [booted_site, committed_site, user_lib, nested]))}
+    pp._strip_hermes_owned_pythonpath(env)
+    assert env["PYTHONPATH"].split(os.pathsep) == [str(user_lib), str(nested)]
+
+
+# FORK-END execute-code-child-pythonpath-generation-regression
 @pytest.mark.usefixtures("child_env")
 def test_sealed_payload_venv_is_runtime_provenance_without_facts(tmp_path, monkeypatch):
     """A sealed payload boots its store interpreter (not a venv) on its shipped venv

@@ -769,6 +769,14 @@ def _cross_profile_reads_confined(*policy) -> bool:
     from approval.context import is_local_interactive_session
     if not serves_routed_profile() or is_local_interactive_session(*policy):
         return False
+# FORK-BEGIN session-search-cross-profile-reads
+    # Only the calling profile's own config.yaml opts it in, like the default profile: the raw file,
+    # never a host-wide managed overlay or a last-known-good copy kept after a failed read.
+    from hermes_cli.config import read_raw_config_readonly
+    section = read_raw_config_readonly().get("session_search")
+    if isinstance(section, dict) and section.get("cross_profile_reads") is True:
+        return False
+# FORK-END session-search-cross-profile-reads
     return hermes_home_key(get_hermes_home()) != hermes_home_key(get_profile_dir("default"))
 
 

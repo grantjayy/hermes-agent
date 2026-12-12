@@ -691,11 +691,13 @@ class Searcher:
                 start_new_session=True)
         except OSError as exc:
             return ExecuteResult(stdout=f"rg: {exc}", exit_code=2)
+# FORK-BEGIN local-file-speed-native-rg-pgid
         # Record the group at spawn, as LocalEnvironment._run_bash does: rg can exit between the
         # poll and the kill below, and on macOS a not-yet-reaped child has no pgid any more. It is
         # rg's pid by construction (start_new_session), never a getpgid read-back that same race loses.
         proc._hermes_pgid = proc.pid  # ty: ignore[missing-attribute]  # dynamic pgid metadata read by _kill_process_group_posix
         proc._hermes_pgid_start = get_process_start_time(proc.pid)  # ty: ignore[missing-attribute]  # dynamic pgid start time read by _kill_process_group_posix
+# FORK-END local-file-speed-native-rg-pgid
 
         # Drain on a thread so a silent rg (huge tree, no hits yet) cannot pin the
         # caller past the deadline or past a /stop; the waiter below owns both.
@@ -1173,10 +1175,12 @@ class Searcher:
 
         if not stdout.strip() and not limit_reason:
             # Try without -printf (BSD find compatibility -- macOS)
+# FORK-BEGIN local-file-speed-bsd-directory-print
             cmd_simple = (
                 f"find -H {escaped_path} -mindepth 1 {hidden_prune} -o -type d "
                 f"! -name '.*' -name {escaped_pattern} -print 2>/dev/null"
             )
+# FORK-END local-file-speed-bsd-directory-print
             result = self.shell.run(cmd_simple, cwd=lookup_cwd, timeout=30)
             stdout, limit_reason = _search_stdout_and_limit(result)
 

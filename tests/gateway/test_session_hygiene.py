@@ -498,7 +498,11 @@ async def test_session_hygiene_forces_in_place_compaction_with_bound_session_db(
     )
     handle = MagicMock()
     handle.messages.read_compression_cooldown.return_value = None
-    handle.aio.sessions.get = AsyncMock(return_value=SimpleNamespace(system_prompt=stored_system_prompt))
+# FORK-BEGIN gateway-human-turn-unarchive
+    handle.aio.sessions.get = AsyncMock(
+        return_value=SimpleNamespace(system_prompt=stored_system_prompt, archived=False)
+    )
+# FORK-END gateway-human-turn-unarchive
 
     class FakeInPlaceCompressAgent:
         last_instance = None
@@ -559,6 +563,9 @@ async def test_session_hygiene_forces_in_place_compaction_with_bound_session_db(
     runner.session_store.append_to_transcript = MagicMock()
     runner._running_agents = {}
     runner._pending_messages = {}
+# FORK-BEGIN gateway-human-turn-unarchive-hygiene-model
+    runner.session_store.get_model_override.return_value = None
+# FORK-END gateway-human-turn-unarchive-hygiene-model
     runner._session_db = handle
     monkeypatch.setattr(GatewayRunner, "persistence", handle)
     runner._is_user_authorized = lambda _source: True
@@ -610,7 +617,10 @@ async def test_session_hygiene_forces_in_place_compaction_with_bound_session_db(
     assert result == "ok"
     agent = FakeInPlaceCompressAgent.last_instance
     assert agent is not None
-    handle.aio.sessions.get.assert_awaited_once_with("sess-1")
+# FORK-BEGIN gateway-human-turn-unarchive-hygiene-reads
+    # The human-turn archive lookup and the hygiene prompt load both read the active row.
+    assert [read.args for read in handle.aio.sessions.get.await_args_list] == [("sess-1",), ("sess-1",)]
+# FORK-END gateway-human-turn-unarchive-hygiene-reads
     agent.context_compressor.bind_session_state.assert_called_once_with(handle, "sess-1", persistence=handle)
     # In-place compaction already persisted via archive_and_compact() —
     # rewrite_transcript would replace_messages(active_only=False) and DELETE

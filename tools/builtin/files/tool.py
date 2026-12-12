@@ -398,7 +398,12 @@ def _get_file_ops(task_id: str = "default") -> ShellFileOperations:
             _start_cleanup_thread()
             logger.info("%s environment ready for task %s", env_type, task_id[:8])
 
-    file_ops = ShellFileOperations(terminal_env)
+# FORK-BEGIN local-file-speed
+    from terminal_backends.local import LocalEnvironment
+    from tools.file_operations_local import LocalFileOperations
+    file_ops = (LocalFileOperations(terminal_env)
+                if isinstance(terminal_env, LocalEnvironment) else ShellFileOperations(terminal_env))
+# FORK-END local-file-speed
     with _file_ops_lock:
         _file_ops_cache[task_id] = file_ops
     return file_ops
@@ -1289,10 +1294,12 @@ def search_tool(pattern: str, target: str = "content", path: str = ".",
         # breaks every json.loads consumer (execute_code RPC, strict tool-message
         # providers) — #90322.
         if result_dict.get("truncated"):
-            result_dict["_hint"] = (
-                f"Results truncated. Use offset={offset + limit} to see more, "
-                "or narrow with a more specific pattern or file_glob."
-            )
+# FORK-BEGIN local-file-speed-continuation
+            from tools.file_operations_local import continuation_hint
+            hint = continuation_hint(result, offset, limit)
+            if hint:
+                result_dict["_hint"] = hint
+# FORK-END local-file-speed-continuation
         elif target == "content" and offset == 0 and not is_programmatic_read():
             _note_search_complete(_get_file_ops(task_id), result, result_dict,
                                   pattern=pattern, path=path, file_glob=file_glob, output_mode=output_mode,

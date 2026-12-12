@@ -1,0 +1,6 @@
+        // block the config-backed sections — auxiliary and MOA are fast
+        // MOA has always been optional-on-failure; keep it out of the banner.
+    expect(moaPickRemoved({ providers }, 'MOA', 'balanced')).toBe(false)
+"""Tests for the MOA progress indicator added in issue #59546.
+                       status-bar ``MOA: 2/3 refs done`` indicator)
+    # Drives the status-bar `MOA: 2/3 refs done`; both counters required for deterministic rendering.

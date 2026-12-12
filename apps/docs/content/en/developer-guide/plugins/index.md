@@ -1928,6 +1928,13 @@ Each hook is documented in full on the **[Event Hooks reference](../../user-guid
 
 Most hooks are fire-and-forget observers — their return values are ignored. The exceptions are `pre_llm_call`, which can inject context into the conversation or block the turn before it reaches the model, and `pre_tool_call`, which can return a block/approve directive.
 
+<!-- FORK-BEGIN retrieval-hook-doc -->
+
+The fork adds `retrieval_query: RetrievalQuery | None`, `available_tools: frozenset[str]`, and `is_user_turn: bool` to `pre_llm_call`.
+The `expand_retrieval_query` hook fires once per eligible human turn, before `pre_llm_call`.
+It takes the turn identity, current message, and completed authored history. It returns a query mapping with the same turn identity, or the result is ignored.
+
+<!-- FORK-END retrieval-hook-doc -->
 All callbacks should accept `**kwargs` for forward compatibility. If a hook callback crashes, it's logged and skipped. Other hooks and the agent continue normally.
 
 The kanban lifecycle hooks fire **after** the board DB change commits, so a callback always sees durable state and can never hold the SQLite write lock. Because kanban workers run as separate `hermes -p <profile> chat -q` subprocesses, `kanban_task_claimed` fires in the **dispatcher** process while `kanban_task_completed` / `kanban_task_blocked` fire in the **worker** process — hook in the dispatcher to observe every transition centrally, or in the worker for per-task in-session context.

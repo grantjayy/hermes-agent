@@ -1262,6 +1262,18 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
         self._event_max_silence_seconds = self._finite_positive_config_float(
             "websocket_event_max_silence_seconds", 14400.0,
         )
+# FORK-BEGIN discord-thread-archive-config
+        # Auto-archive minutes for threads Hermes creates (auto-threads, /thread, handoffs).
+        # Discord accepts only 60/1440/4320/10080; anything else falls back to 1440.
+        raw_archive = self._config_value("thread_auto_archive_duration", 1440)
+        try:
+            self._thread_auto_archive_duration = int(raw_archive)
+        except (TypeError, ValueError):
+            self._thread_auto_archive_duration = 0
+        if self._thread_auto_archive_duration not in VALID_THREAD_AUTO_ARCHIVE_MINUTES:
+            logger.warning("[%s] Invalid thread_auto_archive_duration %r; using 1440", self.name, raw_archive)
+            self._thread_auto_archive_duration = 1440
+# FORK-END discord-thread-archive-config
         self._liveness_task: Optional[asyncio.Task] = None
         self._liveness_notification_task: Optional[asyncio.Task] = None
         # True while disconnect() intentionally closes discord.py (done callback: shutdown vs crash).
@@ -4289,7 +4301,9 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
         )
         async def slash_thread(
             interaction: discord.Interaction, name: str, message: str = "",
-            auto_archive_duration: int = 1440,
+# FORK-BEGIN discord-thread-archive-slash
+            auto_archive_duration: Optional[int] = None,
+# FORK-END discord-thread-archive-slash
         ):
             # defer() happens inside the handler *after* the auth gate.
             await self._handle_thread_create_slash(interaction, name, message, auto_archive_duration)
@@ -4574,7 +4588,9 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
 
     async def _handle_thread_create_slash(
         self, interaction: discord.Interaction, name: str, message: str = "",
-        auto_archive_duration: int = 1440,
+# FORK-BEGIN discord-thread-archive-slash-handler
+        auto_archive_duration: Optional[int] = None,
+# FORK-END discord-thread-archive-slash-handler
     ) -> None:
         """Create a Discord thread from a slash command and start a session in it."""
         if not await self._check_slash_authorization(interaction, "/thread"):
@@ -5104,12 +5120,18 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
 
     async def _create_thread(
         self, interaction: discord.Interaction, *, name: str, message: str = "",
-        auto_archive_duration: int = 1440,
+# FORK-BEGIN discord-thread-archive-create-signature
+        auto_archive_duration: Optional[int] = None,
+# FORK-END discord-thread-archive-create-signature
     ) -> dict[str, Any]:
         """Create a thread in the current channel; falls back to seed message + create_thread on rejection (e.g. permissions)."""
         name = (name or "").strip()
         if not name:
             return {"error": t("platform.discord.command.thread.error_name_required")}
+# FORK-BEGIN discord-thread-archive-create-default
+        if auto_archive_duration is None:
+            auto_archive_duration = self._thread_auto_archive_duration
+# FORK-END discord-thread-archive-create-default
         if auto_archive_duration not in VALID_THREAD_AUTO_ARCHIVE_MINUTES:
             allowed = ", ".join(str(v) for v in sorted(VALID_THREAD_AUTO_ARCHIVE_MINUTES))
             return {"error": t("platform.discord.command.thread.error_invalid_archive", allowed=allowed)}
@@ -5197,13 +5219,21 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
         last_fallback_error: Exception | None = None
         for attempt in range(2):
             try:
-                thread = await message.create_thread(name=thread_name, auto_archive_duration=1440)
+# FORK-BEGIN discord-thread-archive-auto
+                thread = await message.create_thread(
+                    name=thread_name, auto_archive_duration=self._thread_auto_archive_duration,
+                )
+# FORK-END discord-thread-archive-auto
                 return self._stamp_auto_thread_name(thread, thread_name)
             except Exception as direct_error:
                 last_direct_error = direct_error
                 try:
                     seed_msg = await message.channel.send(t("platform.discord.thread.seed_message", name=thread_name))
-                    thread = await seed_msg.create_thread(name=thread_name, auto_archive_duration=1440, reason=reason)
+# FORK-BEGIN discord-thread-archive-auto-seed
+                    thread = await seed_msg.create_thread(
+                        name=thread_name, auto_archive_duration=self._thread_auto_archive_duration, reason=reason,
+                    )
+# FORK-END discord-thread-archive-auto-seed
                     return self._stamp_auto_thread_name(thread, thread_name)
                 except Exception as fallback_error:
                     last_fallback_error = fallback_error
@@ -5300,7 +5330,11 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
         try:
             if getattr(parent, "create_thread", None) is not None:
                 public = {} if self._is_forum_parent(parent) else {"type": discord.ChannelType.public_thread}
-                thread = await parent.create_thread(name=thread_name, auto_archive_duration=1440, reason=reason, **public)
+# FORK-BEGIN discord-thread-archive-handoff
+                thread = await parent.create_thread(
+                    name=thread_name, auto_archive_duration=self._thread_auto_archive_duration, reason=reason, **public,
+                )
+# FORK-END discord-thread-archive-handoff
                 return str(thread.id)
         except Exception as direct_error:
             logger.debug(
@@ -5312,9 +5346,11 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
             if send is None:
                 return None
             seed_msg = await send(t("platform.discord.thread.handoff_seed", name=thread_name))
+# FORK-BEGIN discord-thread-archive-handoff-seed
             thread = await seed_msg.create_thread(
-                name=thread_name, auto_archive_duration=1440, reason=reason,
+                name=thread_name, auto_archive_duration=self._thread_auto_archive_duration, reason=reason,
             )
+# FORK-END discord-thread-archive-handoff-seed
             return str(thread.id)
         except Exception as fallback_error:
             logger.warning(

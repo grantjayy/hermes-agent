@@ -425,9 +425,290 @@ def _host_skills(fn):
     return gated
 
 
+# FORK-BEGIN skill-interface-fresh-metadata
+# Reference documents come from ``references/`` only, and only in the textual formats the
+# bundled ``skills/`` and ``optional-skills/`` trees actually ship: ``.md`` and ``.json``.
+# templates/assets/scripts are code or binary payloads, not prose worth searching, and no
+# PDF, OCR, archive or other binary extraction is implied. The walk is recursive because the
+# native ``skill_view`` listing globs ``references/*.md`` one level deep only and would miss
+# every nested reference document. The native loader is deliberately not called for indexing:
+# it carries preprocessing, readiness and dedup side effects that belong to the explicit view.
+_REFERENCE_TEXT_SUFFIXES = frozenset({".md", ".json"})
+
+
+class _SkillDiscoveryFailure(Exception):
+    """Fail-closed recommendation-discovery failure.
+
+    The semantic index deletes rows for names absent from the candidate set, so a partial set
+    would erase a live skill's embeddings while still reporting success. Every enumeration
+    error therefore fails the whole query instead. The payload names the affected skill, its
+    path relative to its search root and the error class — never file contents, secrets, or
+    absolute home/profile locations.
+    """
+
+    def __init__(self, reason: str, *, skill: str | None = None, path: str | None = None,
+                 error_class: str | None = None) -> None:
+        super().__init__(reason)
+        self.payload = {"error": reason, "skill": skill, "path": path, "error_class": error_class}
+
+
+def _relative_skill_path(path: Path, roots) -> str:
+    """``path`` relative to whichever search root holds it, else ``parent/name``."""
+    for root in roots:
+        with suppress(ValueError):
+            return str(path.relative_to(root))
+    return str(Path(path.parent.name) / path.name)
+
+
+def _skill_reference_documents(name: str, skill_dir: Optional[Path]) -> List[Tuple[str, str]]:
+    """``(skill-relative path, text)`` for each textual file under ``skill_dir/references``.
+
+    Enumeration fails closed. A missing ``references/`` directory legitimately contributes
+    nothing, but an unreadable directory, a dangling symlink or an entry that cannot be stat'ed
+    must never pass as a complete set: the recommendation index deletes rows for every document
+    absent from the candidate set, so a silently short walk erases a live skill's embeddings while
+    still reporting semantic success. FIFOs, sockets and device nodes are skipped unread like any
+    other unsupported entry — they hold no document, and opening one as text can block forever.
+
+    Directory symlinks are not followed and every file is revalidated against the skill root, so
+    a symlinked reference cannot pull text in from outside the skill. Indexing reads local files
+    only: no remote fetch, no script execution, no credential prompting.
+    """
+    import stat as stat_module
+    from utils.path_safety import validate_within_dir
+    # File kinds that cannot hold a reference document and must never be opened as text.
+    unreadable_kinds = {stat_module.S_IFIFO, stat_module.S_IFSOCK, stat_module.S_IFBLK,
+                        stat_module.S_IFCHR}
+    base = skill_dir / "references" if skill_dir else None
+    if base is None:
+        return []
+
+    def failure(reason: str, path, error_class: str) -> _SkillDiscoveryFailure:
+        candidate = Path(path) if path else base
+        with suppress(ValueError):
+            return _SkillDiscoveryFailure(reason, skill=name,
+                                          path=str(candidate.relative_to(skill_dir)),
+                                          error_class=error_class)
+        return _SkillDiscoveryFailure(reason, skill=name, path=candidate.name,
+                                      error_class=error_class)
+
+    try:
+        references_mode = base.stat().st_mode
+    except OSError as exc:
+        if isinstance(exc, FileNotFoundError) and not base.is_symlink():
+            return []  # no references/ at all: the directory is optional
+        raise failure("Skill references directory is unreadable", base,
+                      type(exc).__name__) from exc
+    if not stat_module.S_ISDIR(references_mode):
+        raise failure("Skill references path is not a directory", base, "NotADirectoryError")
+
+    def walk_failed(exc: OSError) -> None:
+        raise failure("Skill reference directory is unreadable", exc.filename,
+                      type(exc).__name__) from exc
+
+    documents: List[Tuple[str, str]] = []
+    for directory, _subdirs, filenames in os.walk(base, onerror=walk_failed, followlinks=False):
+        for filename in filenames:
+            candidate = Path(directory) / filename
+            if candidate.suffix.lower() not in _REFERENCE_TEXT_SUFFIXES:
+                continue
+            relative = str(candidate.relative_to(skill_dir))
+            if validate_within_dir(candidate, skill_dir) is not None:
+                raise _SkillDiscoveryFailure("Skill reference file escapes its skill directory",
+                                             skill=name, path=relative, error_class="PathEscape")
+            try:
+                mode = candidate.stat().st_mode
+            except OSError as exc:
+                # A dangling symlink or an entry that cannot be stat'ed may well BE a reference
+                # file, so it fails the query rather than quietly retiring its indexed rows.
+                raise failure("Skill reference file is unreachable", candidate,
+                              type(exc).__name__) from exc
+            if stat_module.S_IFMT(mode) in unreadable_kinds:
+                # ``stat`` never opens the entry, so a FIFO or socket named .md is recognised and
+                # skipped here without a read that would block forever. Skipping a file kind that
+                # cannot carry a document is the documented behaviour, like an unsupported suffix;
+                # only entries that might really be documents fail the query closed.
+                continue
+            try:
+                documents.append((relative, _read_skill_text(candidate)))
+            except OSError as exc:
+                raise _SkillDiscoveryFailure("Skill reference file is unreadable", skill=name,
+                                             path=relative,
+                                             error_class=type(exc).__name__) from exc
+    return sorted(documents)
+
+
+def _fresh_unambiguous_resolver(project_dirs, directories):
+    """One pass over every search root, returning ``resolve(name) -> (skill_dir, skill_md) | None``.
+
+    ``locate_skill`` rescans and re-parses every root for each name it is asked about, which is
+    quadratic across a whole listing (hundreds of skills -> minutes). This index answers only the
+    provably unambiguous case -- exactly one resolved SKILL.md matches by directory or frontmatter
+    name, no legacy flat ``<name>.md`` exists anywhere, and the match is outside the project tier --
+    and returns ``None`` otherwise so the caller defers to native resolution (collision refusal,
+    project precedence, quarantine) unchanged. Every test here over-approximates the native
+    candidate set, so a fast answer is only ever given where native would give the same one.
+    """
+    from agent.skill_utils import iter_skill_index_files
+    by_name: dict[str, dict[Path, Tuple[Path, Path]]] = {}
+    flat_stems: set[str] = set()
+    for root in directories:
+        for skill_md in iter_skill_index_files(root, "SKILL.md"):
+            key = skill_md
+            with suppress(Exception):
+                key = skill_md.resolve()
+            for alias in {skill_md.parent.name, _safe_frontmatter(skill_md).get("name")}:
+                if isinstance(alias, str):
+                    by_name.setdefault(alias, {}).setdefault(key, (skill_md.parent, skill_md))
+        for directory, _subdirs, files in os.walk(root, followlinks=True):
+            for filename in files:
+                if not filename.endswith(".md") or filename == "SKILL.md":
+                    continue
+                # Same filter as native's legacy flat-file scan: support-dir and package-owned
+                # markdown (e.g. <skill>/references/<name>.md) never becomes a candidate.
+                flat = Path(directory) / filename
+                if not _is_skill_support_path(flat) and not _is_package_owned_markdown(flat, root):
+                    flat_stems.add(filename[:-3])
+
+    def resolve(name: str):
+        matches = by_name.get(name, {})
+        if len(matches) != 1 or name in flat_stems:
+            return None
+        key, (skill_dir, skill_md) = next(iter(matches.items()))
+        if _under_any(skill_md, project_dirs):
+            return None
+        # Native records candidates root by root, a direct <root>/<name> before the walk, so the
+        # first root that exposes this skill decides which lexical path wins.
+        for root in directories:
+            direct = root / name / "SKILL.md"
+            if direct.exists():
+                return (root / name, direct) if direct.resolve() == key else None
+            if skill_md.is_relative_to(root):
+                return skill_dir, skill_md
+        return None
+
+    return resolve
+
+
+def _fresh_disabled_predicate():
+    """``_is_skill_disabled`` with config and platform read once per listing, not once per skill
+    (each ``load_config`` deep-copies the whole config; ~1000 calls cost ~10 s)."""
+    try:
+        from hermes_cli.config import load_config
+        skills_cfg = load_config().get("skills", {})
+        resolved_platform = os.getenv("HERMES_PLATFORM")
+        if not resolved_platform:
+            with suppress(Exception):
+                from gateway.session_context import get_session_env
+                resolved_platform = get_session_env("HERMES_SESSION_PLATFORM") or ""
+        platform_disabled = (cfg_get(skills_cfg, "platform_disabled", resolved_platform)
+                             if resolved_platform else None)
+        disabled = skills_cfg.get("disabled", [])
+    except Exception:
+        return lambda name: False
+    return lambda name: ((platform_disabled is not None and name in platform_disabled)
+                         or name in disabled)
+
+
+def _fresh_skill_metadata(category: str | None) -> list[dict[str, object]]:
+    """Recommendation documents for currently eligible skills; native resolution owns eligibility.
+
+    Unlike the prompt index cache this reads current bytes on every query. Instruction bodies
+    and reference text are returned for in-process embedding only; ``skill_view`` stays the
+    sole path that puts either into model context.
+    """
+    import hashlib
+    from agent.skill_utils import TIER_PROJECT, iter_project_skill_files, iter_skill_index_files, _PROJECT_QUARANTINE_CACHE
+    from hermes_cli.plugins import discover_plugins, get_plugin_manager, _get_disabled_plugins
+
+    # The native scan cache hashes content; its in-process directory-only memo
+    # must not hide edits made since the previous explicit query.
+    _PROJECT_QUARANTINE_CACHE.clear()
+    roots, _ = skill_search_dirs()
+    directories = [directory for _tier, directory in roots]
+    project_dirs = [directory for tier, directory in roots if tier == TIER_PROJECT]
+    located: dict[str, Tuple[Optional[Path], Path]] = {}
+    _is_skill_disabled = _fresh_disabled_predicate()
+    fast = _fresh_unambiguous_resolver(project_dirs, directories)
+    for root in directories:
+        iterator = iter_project_skill_files(root) if root in project_dirs else iter_skill_index_files(root, "SKILL.md")
+        for path in iterator:
+            frontmatter = _safe_frontmatter(path)
+            name = frontmatter.get("name", path.parent.name)
+            if not isinstance(name, str) or _is_skill_disabled(name) or name in located:
+                continue
+            hit = fast(name)
+            if hit is not None:
+                located[name] = hit
+                continue
+            error, skill_dir, resolved = locate_skill(name, None, roots)
+            if error is None and resolved is not None:
+                located[name] = (skill_dir, resolved)
+    try:
+        discover_plugins()
+        manager = get_plugin_manager()
+        disabled_plugins = _get_disabled_plugins()
+        for entry in manager.list_plugin_skill_metadata():
+            name = entry["name"]
+            if name.split(":", 1)[0] not in disabled_plugins:
+                path = manager.find_plugin_skill(name)
+                if path is not None and path.is_file():
+                    located[name] = (path.parent, path)
+    except Exception as exc:
+        raise _SkillDiscoveryFailure("Plugin skill discovery failed",
+                                     error_class=type(exc).__name__) from exc
+    result: list[dict[str, object]] = []
+    for name, (skill_dir, path) in sorted(located.items()):
+        relative = _relative_skill_path(path, directories)
+        try:
+            content = _read_skill_text(path)
+        except OSError as exc:
+            raise _SkillDiscoveryFailure("Skill file is unreadable", skill=name, path=relative,
+                                         error_class=type(exc).__name__) from exc
+        frontmatter, body = _parse_frontmatter(content)
+        if _is_skill_disabled(name) or not skill_matches_platform(frontmatter) or not skill_matches_environment(frontmatter):
+            continue
+        description = frontmatter.get("description") or ""
+        if not description:  # native listing parity: first non-heading body line
+            description = next((line for line in map(str.strip, body.strip().split("\n"))
+                                if line and not line.startswith("#")), "")
+        metadata = frontmatter.get("metadata")
+        hermes = metadata.get("hermes") if isinstance(metadata, dict) else None
+        triggers = hermes.get("triggers", frontmatter.get("triggers")) if isinstance(hermes, dict) else frontmatter.get("triggers")
+        triggers = [triggers] if isinstance(triggers, str) else triggers or []
+        if not isinstance(description, str):
+            raise _SkillDiscoveryFailure("Skill description is not text", skill=name, path=relative,
+                                         error_class=type(description).__name__)
+        if not isinstance(triggers, list) or not all(isinstance(item, str) for item in triggers):
+            raise _SkillDiscoveryFailure("Skill triggers are not a list of text", skill=name,
+                                         path=relative, error_class=type(triggers).__name__)
+        skill_category = _get_category_from_path(path)
+        if category is not None and category != skill_category:
+            continue
+        description = _truncate_description(description)
+        documents = [("", "\n".join((name, description, *triggers, body)))]
+        documents.extend(_skill_reference_documents(name, skill_dir))
+        result.append({
+            "name": name, "description": description,
+            "triggers": [item for item in triggers if item.strip()],
+            "category": skill_category,
+            "documents": [{"path": document, "text": text,
+                           "identity": hashlib.sha256(text.encode()).hexdigest()}
+                          for document, text in documents]})
+    return result
+
+
 @_host_skills
-def skills_list(category: str | None = None, task_id: str | None = None) -> str:
+def skills_list(category: str | None = None, task_id: str | None = None, *, fresh: bool = False) -> str:
+# FORK-END skill-interface-fresh-metadata
     """Tier 1 listing: name + description (+ category) only; ``task_id`` is handler parity."""
+# FORK-BEGIN skill-interface-fresh-dispatch
+    if fresh:
+        try:
+            return _json({"success": True, "skills": _fresh_skill_metadata(category)})
+        except _SkillDiscoveryFailure as failure:
+            return _json({"success": False, **failure.payload})
+# FORK-END skill-interface-fresh-dispatch
     try:
         _skills_dir().mkdir(parents=True, exist_ok=True)
         all_skills = find_all_skills()

@@ -4,6 +4,9 @@ defs plus the budgeted, byte-stable catalog listing embedded in the bridge."""
 from __future__ import annotations
 
 import functools
+# FORK-BEGIN tool-search-listing-groups-5
+import logging
+# FORK-END tool-search-listing-groups-5
 import math
 import re
 import threading
@@ -13,6 +16,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import snowballstemmer
 
+# FORK-BEGIN tool-search-listing-groups-6
+logger = logging.getLogger(__name__)
+
+# FORK-END tool-search-listing-groups-6
 # Reserved bridge names: a user/plugin/MCP tool may not take them (registry override
 # protection rejects such registrations).
 TOOL_SEARCH_NAME = "tool_search"
@@ -21,6 +28,10 @@ TOOL_CALL_NAME = "tool_call"
 BRIDGE_TOOL_NAMES = frozenset({TOOL_SEARCH_NAME, TOOL_DESCRIBE_NAME, TOOL_CALL_NAME})
 # Chars-per-token rule of thumb; 4.0 slightly underestimates (fewer false activations).
 CHARS_PER_TOKEN = 4.0
+# FORK-BEGIN provider-tool-deferral
+# Owning plugin name on a deferred memory-provider / context-engine tool-def (never sent).
+SOURCE_NAME_KEY = "_hermes_source_name"
+# FORK-END provider-tool-deferral
 
 
 @dataclass
@@ -90,11 +101,15 @@ def _entry_search_text(td: dict[str, Any], source_label: str = "") -> str:
     return f"{name_words} {extra} {fn.get('description', '') or ''} {param_names}"
 
 
-def _classify_source(name: str) -> tuple[str, str]:
-    """Return (source_kind, source_name) for a registered tool name."""
+# FORK-BEGIN provider-tool-deferral-2
+def _classify_source(name: str, td: Optional[dict[str, Any]] = None) -> tuple[str, str]:
+    """Return (source_kind, source_name) for a registered tool name, or for a deferred
+    memory-provider / context-engine tool whose def carries its plugin's name."""
     toolset = _registry_toolset(name)
     if toolset is None:
-        return ("other", "")
+        owner = (td or {}).get(SOURCE_NAME_KEY)
+        return ("plugin", owner) if isinstance(owner, str) and owner else ("other", "")
+# FORK-END provider-tool-deferral-2
     return ("mcp" if toolset.startswith("mcp-") else "plugin", toolset)
 
 
@@ -106,7 +121,9 @@ def build_catalog(tool_defs: list[dict[str, Any]]) -> list[CatalogEntry]:
         name = fn.get("name", "")
         if not name:
             continue
-        source, source_name = _classify_source(name)
+# FORK-BEGIN provider-tool-deferral-3
+        source, source_name = _classify_source(name, td)
+# FORK-END provider-tool-deferral-3
         # Index the human-facing label ("linear", not "mcp-linear").
         source_label = _listing_group_label(source_name) if source_name else ""
         catalog.append(CatalogEntry(
@@ -263,20 +280,29 @@ def hidden_declared_sources() -> list[dict[str, Any]]:
 
 
 def build_catalog_listing_with_form(
-    deferrable: list[dict[str, Any]], *, max_tokens: int = 4000) -> tuple[Optional[str], str]:
+# FORK-BEGIN tool-search-listing-groups
+    deferrable: list[dict[str, Any]], *, max_tokens: int = 4000,
+    shown: Optional[frozenset] = None) -> tuple[Optional[str], str]:
+# FORK-END tool-search-listing-groups
     """Render the deferred-catalog manifest: ``- name: short desc`` lines grouped per source.
     Returns ``(text, form)``; form is ``"full"``, ``"names"``, ``"mixed"`` (oversized servers
     collapsed to a name + count line), ``"groups"`` (every server summarized) or ``"none"``
     (over budget even summarized -> text is None). Ordering is deterministic (sorted groups
     and tools) so the block is byte-stable — the request prefix stays cacheable. Degradation
-    is PER SERVER, largest first: one huge server must not cost a small one its listing."""
+# FORK-BEGIN tool-search-listing-groups-2
+    is PER SERVER, largest first: one huge server must not cost a small one its listing.
+    ``shown`` (``listing_groups``) pins the choice: only those groups list tool names, and
+    every collapsed group shares one line."""
+# FORK-END tool-search-listing-groups-2
     groups: dict[str, list[tuple[str, str]]] = {}
     for td in deferrable:
         fn = _fn(td)
         name = fn.get("name", "")
         if name:
-            # _classify_source gives ("other", "") when unregistered; the label of "" is "other".
-            label = _listing_group_label(_classify_source(name)[1])
+# FORK-BEGIN provider-tool-deferral-4
+            # An unregistered tool without an owning plugin gets ("other", ""), labelled "other".
+            label = _listing_group_label(_classify_source(name, td)[1])
+# FORK-END provider-tool-deferral-4
             groups.setdefault(label, []).append((name, _short_desc(fn.get("description", ""))))
     unavailable = hidden_declared_sources()
     if not groups and not unavailable:
@@ -313,24 +339,44 @@ def build_catalog_listing_with_form(
             )
             for row in unavailable
         }
+# FORK-BEGIN tool-search-listing-groups-3
+        shared = [label for label in sorted(groups) if shown is not None and modes[label] == "summary"]
         blocks = [
             available_blocks[label] if label in available_blocks else unavailable_blocks[label]
-            for label in sorted(available_blocks | unavailable_blocks)
+            for label in sorted(available_blocks | unavailable_blocks) if label not in shared
         ]
+        if shared:
+            blocks.append(f"Names not listed; find with `{TOOL_SEARCH_NAME}`: "
+                          + ", ".join(f"{label} ({len(groups[label])})" for label in shared))
+# FORK-END tool-search-listing-groups-3
         text = "\n".join([header] + singles + blocks)
         return text if math.ceil(len(text) / CHARS_PER_TOKEN) <= max_tokens else None
 
+# FORK-BEGIN tool-search-listing-groups-4
+    def collapsed_form(modes: Dict[str, str]) -> str:
+        return "groups" if all(m == "summary" for m in modes.values()) else "mixed"
+
+    if shown is not None:  # accept registry names too: "mcp-github" pins the "github" heading
+        shown = frozenset(_listing_group_label(name) for name in shown)
+        if shown and groups and not shown & set(groups):
+            logger.warning(
+                "tools.tool_search.listing_groups %s matches no listing group, so every group "
+                "is collapsed. Use listing headings: %s", sorted(shown), ", ".join(sorted(groups)))
+    forced = {lbl for lbl in groups if shown is not None and lbl not in shown}
     for mode in ("full", "names"):  # 1. everything full; 2. everything names-only
-        text = assemble_if_fits({lbl: mode for lbl in groups})
+        modes = {lbl: "summary" if lbl in forced else mode for lbl in groups}
+        text = assemble_if_fits(modes)
         if text is not None:
-            return text, mode
+            return text, collapsed_form(modes) if forced else mode
     # 3. Collapse the LARGEST rendered groups first (deterministic: size then label); the servers
     # left uncollapsed get their full lines back when those fit, else names-only.
-    summarized: set[str] = set()
-    for lbl in sorted(groups, key=lambda lbl: (-len(render_group(lbl, "names")), lbl)):
+    summarized = set(forced)
+    for lbl in sorted(set(groups) - forced, key=lambda lbl: (-len(render_group(lbl, "names")), lbl)):
         summarized.add(lbl)
         for rest in ("full", "names"):
-            text = assemble_if_fits({g: "summary" if g in summarized else rest for g in groups})
+            modes = {g: "summary" if g in summarized else rest for g in groups}
+            text = assemble_if_fits(modes)
             if text is not None:
-                return text, "groups" if len(summarized) == len(groups) else "mixed"
+                return text, collapsed_form(modes)
+# FORK-END tool-search-listing-groups-4
     return None, "none"

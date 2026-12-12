@@ -203,6 +203,13 @@ _SPECS = [
         _arg("--provider", dest="provider_override",
              help="Provider the --model belongs to (passed as --provider <name> to "
                   "the worker). Requires --model."),
+# FORK-BEGIN kanban-reasoning-backport
+        _arg("--reasoning", dest="reasoning_effort", metavar="LEVEL", type=str.lower,
+             choices=("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"),
+             help="Pin the worker's reasoning effort for this task (passed as --reasoning "
+                  "<level>): none, minimal, low, medium, high, xhigh, max or ultra. "
+                  "Omit to inherit the profile's agent.reasoning_effort."),
+# FORK-END kanban-reasoning-backport
         _arg("--completion-contract", metavar="CONTRACT",
              help="local-only (default), OWNER/REPO for publication, or exact GitHub PR URL; required CI gates done."),
         _arg("--goal", action="store_true", dest="goal_mode",

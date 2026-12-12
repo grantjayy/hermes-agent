@@ -214,6 +214,10 @@ VALID_HOOKS: set[str] = {
     # block/rewrite adopters are discoverable once the middleware variant ships (#64231 taxonomy).
     "pre_command",
     "post_compaction",  # once per committed compaction on every path; observer (hooks.md, #118382)
+# FORK-BEGIN retrieval-expand-hook
+    # Per-human-turn auxiliary retrieval expansion; bounded in plugins_dispatch.
+    "expand_retrieval_query",
+# FORK-END retrieval-expand-hook
     # post_curator_run: after a curator pass wrote logs/curator/<run>/ (run.json + REPORT.md). Kwargs:
     # run_dir, run_json_path, report_md_path, dry_run. Observer; returns ignored.
     "post_curator_run",

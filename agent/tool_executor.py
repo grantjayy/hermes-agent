@@ -53,6 +53,9 @@ from agent.tool_dispatch_helpers import (
 from session_rules.turns import _is_multimodal_tool_result, _multimodal_text_summary
 from terminal_backends.lifecycle import get_active_env
 from tools.context import propagate_context_to_thread
+# FORK-BEGIN deferred-skill-review-1
+from tools.tool_search_catalog import TOOL_CALL_NAME
+# FORK-END deferred-skill-review-1
 from tools.results import (
     maybe_persist_tool_result,
     enforce_turn_budget,
@@ -376,14 +379,31 @@ def _tool_search_scoped_names(agent) -> frozenset:
         from tools import deferral as _ts
     except Exception:
         return frozenset()
+# FORK-BEGIN provider-tool-deferral
     try:
-        return _ts.scoped_deferrable_names(tool_schemas.get_tool_definitions(
+        names = _ts.scoped_deferrable_names(tool_schemas.get_tool_definitions(
             enabled_toolsets=getattr(agent, "enabled_toolsets", None),
             disabled_toolsets=getattr(agent, "disabled_toolsets", None),
             quiet_mode=True, skip_tool_search_assembly=True,
         ) or [])
     except Exception:
-        return frozenset()
+        names = frozenset()
+# FORK-END provider-tool-deferral
+# FORK-BEGIN provider-tool-deferral-2
+    extra = {t.get("function", {}).get("name") for t in getattr(agent, "_deferred_post_build_tools", [])}
+    return names | {n for n in extra if n}
+# FORK-END provider-tool-deferral-2
+# FORK-BEGIN deferred-skill-review-2
+
+
+def session_can_reach_tool(agent, tool_name: str) -> bool:
+    """Whether this session can invoke ``tool_name``: exposed directly, or deferred behind an
+    exposed ``tool_call`` and inside the session-scoped bridge catalog. Gates background work
+    that needs the tool without widening the model-visible schema."""
+    if tool_name in agent.valid_tool_names:
+        return True
+    return TOOL_CALL_NAME in agent.valid_tool_names and tool_name in _tool_search_scoped_names(agent)
+# FORK-END deferred-skill-review-2
 
 
 def _canonical_tool_name(function_name: str) -> str:
@@ -423,7 +443,11 @@ def _unwrap_tool_search_call(agent, function_name: str, function_args: dict,
             return function_name, function_args, _ts.scope_block_reason(underlying)
         # Validate before unwrapping: the generic bridge hides the concrete
         # parameter schema from provider-native tool-call validation.
-        scope_block = _ts.validate_deferred_call_args(underlying, underlying_args)
+# FORK-BEGIN provider-tool-deferral-3
+        schema = next((t for t in getattr(agent, "_deferred_post_build_tools", [])
+                       if t.get("function", {}).get("name") == underlying), None)
+        scope_block = _ts.validate_deferred_call_args(underlying, underlying_args, schema=schema)
+# FORK-END provider-tool-deferral-3
         if scope_block is None:
             return underlying, underlying_args, None
         if flatten_probe:
@@ -1761,6 +1785,9 @@ def _resolve_sequential_dispatch(agent, ref: _ToolCallRef, messages: list) -> _S
                 tool_request_middleware_trace=list(middleware_trace),
                 enabled_toolsets=getattr(agent, "enabled_toolsets", None),
                 disabled_toolsets=getattr(agent, "disabled_toolsets", None),
+# FORK-BEGIN provider-tool-deferral-4
+                extra_tool_defs=getattr(agent, "_deferred_post_build_tools", None) or None,
+# FORK-END provider-tool-deferral-4
             )
 
     return _SequentialDispatch(

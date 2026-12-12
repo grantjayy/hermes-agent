@@ -2050,6 +2050,9 @@ def invoke_tool(agent, function_name: str, function_args: dict, effective_task_i
                 skip_pre_tool_call_hook=True, skip_tool_request_middleware=True,
                 enabled_toolsets=getattr(agent, "enabled_toolsets", None),
                 disabled_toolsets=getattr(agent, "disabled_toolsets", None),
+# FORK-BEGIN provider-tool-deferral
+                extra_tool_defs=getattr(agent, "_deferred_post_build_tools", None) or None,
+# FORK-END provider-tool-deferral
                 tool_request_middleware_trace=list(_tool_middleware_trace),
             )
             if skip_tool_execution_middleware:

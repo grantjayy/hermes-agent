@@ -127,9 +127,34 @@ def _get_hermes_site_packages(env: dict) -> list[Path]:
         runtime_site_packages = site_packages(runtime_venv)
         if not any(_same_path(runtime_site_packages, existing) for existing in result):
             result.append(runtime_site_packages)
+# FORK-BEGIN execute-code-child-pythonpath-generation-paths
+    for generation_site_packages in _pm_generation_site_packages():
+        if not any(_same_path(generation_site_packages, existing) for existing in result):
+            result.append(generation_site_packages)
+# FORK-END execute-code-child-pythonpath-generation-paths
     return result
 
 
+# FORK-BEGIN execute-code-child-pythonpath-generation-provenance
+def _pm_generation_site_packages() -> list[Path]:
+    """Site-packages of every PM dependency generation of this install. Not cached: a
+    long-lived gateway keeps the generation it booted on (its PYTHONPATH names it) while
+    PM commits a newer one, so the selected generation alone misses the booted one and a
+    child Python of another version loads its compiled extensions."""
+    from hermes_cli._startup_fast import project_root_str
+    from pm.environments import install_state_dir, runtime_facts_path, site_packages
+
+    root = Path(project_root_str())
+    if not runtime_facts_path(root).is_file():
+        return []  # no PM install record: nothing under install state is proven Hermes-owned
+    try:
+        generations = sorted((install_state_dir(root) / "environments").glob("*/venv"))
+    except OSError:
+        return []
+    return [site_packages(venv) for venv in generations if (venv / "pyvenv.cfg").is_file()]
+
+
+# FORK-END execute-code-child-pythonpath-generation-provenance
 def _strip_hermes_owned_pythonpath_and_runtime_markers(env: dict) -> None:
     """Strip Hermes-owned PYTHONPATH entries, then the runtime marker vars. Order is
     load-bearing: PYTHONPATH filtering runs BEFORE the markers go so a validated Windows

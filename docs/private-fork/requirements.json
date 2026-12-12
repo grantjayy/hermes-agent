@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "upstream": "7a6c545851dbfcf8c3a73522b7a6982d04105905",
+  "requirements": [
+    {
+      "id": "execute-code-runtime-pth-backport",
+      "outcome": "An execute_code cell can import editable packages in the runtime site-packages, such as plugins that ship a pyproject.toml. Backport upstream PR 136715 until upstream main provides the outcome, then take upstream implementation and retire the backport without a hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_execute_code_runtime_pth_backport.py"
+      ]
+    },
+    {
+      "id": "py311-generator-alias-backport",
+      "outcome": "Python 3.11 can import agent.turn_scripted_prelude, which upstream annotates with a two-argument typing.Generator. Backport upstream PR 135362 until upstream main provides the outcome, then take upstream implementation and retire the backport without a hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_py311_generator_alias_backport.py"
+      ]
+    },
+    {
+      "id": "truststore-macos-anchor-cache",
+      "outcome": "On macOS, a TLS handshake reuses one converted truststore CA array per distinct CA list instead of rebuilding it on every handshake, so a busy gateway's event loop does not stall for tens of seconds. Backport upstream issue 145117 (truststore issue 259) until upstream main or a truststore release provides the outcome, then take upstream implementation and retire the backport without a hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_truststore_macos_anchor_cache.py"
+      ]
+    },
+    {
+      "id": "execute-code-child-pythonpath",
+      "outcome": "Processes started from an execute_code cell do not inherit the kernel's runtime site-packages, so a different Python interpreter does not import the kernel's compiled packages. Backport upstream PR 131717 until upstream main provides the outcome, then take upstream implementation and retire the backport without a hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_execute_code_child_pythonpath.py"
+      ]
+    },
+    {
+      "id": "kanban-reasoning-backport",
+      "outcome": "Kanban card creation (kanban_create tool and hermes kanban create --reasoning) can set the worker's reasoning effort. Backport upstream PR 107957 until upstream main provides the outcome, then take upstream implementation and retire the backport without a hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_kanban_reasoning_backport.py"
+      ]
+    },
+    {
+      "id": "slack-status-backport",
+      "outcome": "Slack shows a temporary working indicator with tool notifications off. Backport upstream PR 118616 until upstream main provides the outcome, then take upstream implementation and retire the backport without a hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_slack_status_backport.py"
+      ]
+    },
+    {
+      "id": "foundation",
+      "outcome": "Exact owned delta, immutable reviewed requirements and test mappings, fail-closed release, isolated machine preflight and executable mutation controls",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_fork_verify.py"
+      ]
+    },
+    {
+      "id": "workspace-skills",
+      "outcome": "Native project-first trusted skill discovery; accept disabled-name rules; migration only with later approval",
+      "mode": "native-config",
+      "tests": [
+        "tests/forked/meta/test_workspace_skills.py"
+      ]
+    },
+    {
+      "id": "discord-conversations",
+      "outcome": "Native threads, automatic titles, presentation, progress and visible slash transcript outcomes",
+      "mode": "native-config",
+      "tests": [
+        "tests/forked/meta/test_discord_conversations.py"
+      ]
+    },
+    {
+      "id": "cron-timezone",
+      "outcome": "Native profile-wide timezone; explicitly no separate cron clock, travel command or Chronos convergence",
+      "mode": "native-config",
+      "tests": [
+        "tests/forked/meta/test_cron_timezone.py"
+      ]
+    },
+    {
+      "id": "honcho",
+      "outcome": "hermes-honcho-memory MemoryProvider: query shaping, project grounding keyed on the owning profile name only (native agent_identity initialize kwarg, default when absent; never profile_home, a saved workspace path or a memory_scope snapshot), late-result isolation, recall error/truncation receipts and named tools; no bundled-internals coupling; automatic recall uses the turn's shared retrieval query delivered through on_turn_start only after validating its session, turn and original against the provider's current turn, for exactly that generation, falls back to the original query with an explicit expansion_absent or rejected receipt otherwise, and has no private query shaping or keyword gate",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_honcho.py"
+      ]
+    },
+    {
+      "id": "skills",
+      "outcome": "hermes-skill-resolver skill_query returns exact and semantic recommendations with relevant names and descriptions only, never automatic instruction injection, reference injection or a global readiness catalog. Per human user turn the plugin also injects, through the native pre_llm_call user-message channel, only when the payload marks a human user turn and skill_view is among the session's available tools, a compact list of relevant skill names and descriptions only: each turn uses the background worker's last successfully published skill snapshot (candidate set plus the index generation built for exactly that set) and embeds only that turn's query; after a skill write it may briefly miss a new or edited skill or name a deleted skill until the next successful refresh, and before the first snapshot it injects nothing. Semantic ranking uses the turn's shared retrieval query after validating its session, turn and original against the hook payload and otherwise the original message, exact triggers always use the original message, trivial, synthetic, internal and delegated-child turns inject nothing, and discovery or semantic failures inject no semantic result while logging a structured diagnostic; no bodies, references, readiness, loaded-skill tracking or automatic loading. Semantic recommendations index complete instruction bodies AND local reference files as separate per-document embeddings, so a long reference collection is split rather than truncated, the index stays single and profile-local, and output stays skill-level. Indexed reference formats are the skill's own references/ .md and .json files, walked recursively including nested directories, with documented exclusion of binary and other formats and no OCR, remote fetch, traversal, symlink escape, script execution or credential prompting. Preserve query-time freshness for skill_query after body-only, reference-only, addition and deletion edits including removal of stale document rows, current native eligibility including disabled plugins, project and profile separation, routing diagnostics and explicit semantic transport failures; skill_query remains query-time fresh and reports semantic_status fresh. Reference-hit skill_query rows carry match (SKILL.md or the skill-relative reference path accepted by skill_view), and an injected reference match gives its entry the exact load call load: skill_view(name=\"<name>\", file_path=\"<path>\"). No lexical fallback claimed as semantic success or automatic edits. Discovery failures and malformed metadata fail the whole query closed with structured diagnostics naming the skill, its skill-relative path and the error class, never a silent skip, partial index rebuild or stale match, and never file contents. Use native public discovery where sufficient, otherwise the smallest generic read-only interface; no broad private tools.skill_api dependency or private loader",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_skills.py"
+      ]
+    },
+    {
+      "id": "reports",
+      "outcome": "Only /alloy-sync-models (no aliases), discovered through native PluginContext.register_command and actual picker/CLI/gateway consumers with async execution and no duplicate echo. /ai-usage and its typed variants are retired and not registered; the live usage dashboard replaces the slash report. The command runs the model service's administration CLI with exact argv alloy --format json admin sync models, timeout 120s, minimal child environment mapping admin key to API key, explicit configured endpoint, allowlisted typed sequential-JSON receipts, arbitrary exact-secret redaction, no raw output/errors, and timeout/cancellation child ownership. No private adapter/bot-secret access, live reports, refresh or catalog writes in tests",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_reports.py"
+      ]
+    },
+    {
+      "id": "harnesses",
+      "outcome": "Six GJC and six Claude tools with separate modules and shared owner-safe caller/wait; reconcile without resubmission, results, cancellation and correct completion wake; no second orchestrator",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_harnesses.py"
+      ]
+    },
+    {
+      "id": "browser-credentials",
+      "outcome": "browser_create_login and browser_fill_login through verified browser adapter; same-origin enforcement and secret-redacted results",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_browser_credentials.py"
+      ]
+    },
+    {
+      "id": "research-sources",
+      "outcome": "Individual youtube_search, youtube_transcript, reddit_search and reddit_read tools",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_research_sources.py"
+      ]
+    },
+    {
+      "id": "parakeet",
+      "outcome": "Standalone TranscriptionProvider selected through stt.provider; real dependencies and short/multi-chunk audio, ordered decoding without overlap duplication; no Whisper replacement",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_parakeet.py"
+      ]
+    },
+    {
+      "id": "retrieval",
+      "outcome": "hermes-query-expansion expands each eligible human user turn into exactly one shared retrieval query through the native expand_retrieval_query hook and the configured native auxiliary memory_query_rewrite route with its native retries, fallback chain and json_object response mode: the current message is transmitted whole, the most recent completed authored exchanges of the current transcript are transmitted in order for multi-exchange reference resolution with unrelated topics excluded by instruction and internal notifications, synthetic scaffolding, tool commentary and injected sidecar content excluded from that history, internal, synthetic, trivial and delegated-child turns are skipped, no expansion runs without an eligible consumer, the result keeps the original intent, identifiers, constraints and negation verbatim, carries session, turn and original identity that every consumer validates, is used only by that turn, is never stored across turns, and every failure, timeout, exhaustion or malformed response is explicit while consumers continue on the original query",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_retrieval.py"
+      ]
+    },
+    {
+      "id": "full-instructions",
+      "outcome": "Complete SOUL and native first-match project instruction families/chains through minimal no-clipping loading; raise subdirectory character ceiling with its actual bound documented. Retire private overflow/refusal and settlement/compression lifecycle; preserve native discovery, trust, security scanning, tool-result budgets and real model context capacity, including normal and resumed consumers",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_full_instructions.py"
+      ]
+    },
+    {
+      "id": "skill-interface",
+      "outcome": "Compact startup discovery/load instruction without an always-on global catalog. Native skill_view is the sole full loader, preserving complete instructions, linked files, slash/preload, skill_manage, discovery, security, readiness, project trust, disabled/platform rules and native behavior without the plugin. Retire private skill_load and private active-context/dedup/compression/token-display machinery; preserve upstream native dedup and native post-compression loading. Adopt pinned upstream tool-result delivery unchanged: skill_view results obey native per-result persistence and aggregate turn-budget trimming, with recovery through the persisted path, and no private complete-delivery exemption survives. Retained core integration is limited to discovery, catalog suppression, the additive is_user_turn and available_tools fields on pre_llm_call so injected recommendations never fire on internal turns or name an unavailable loader, and treating an available skill_view loader as an eligible retrieval-query consumer, with exact upstream bytes outside genuine private deltas",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_skill_interface.py"
+      ]
+    },
+    {
+      "id": "session-routing",
+      "outcome": "Native per-channel model and reasoning selection: gateway.profile_routes binds a channel or thread to a profile and platforms.<name>.channel_overrides selects model/provider, thread binding winning over its parent channel, and Discord thread identity keeps one session across the auto-thread boundary. No private classifier, pre_agent_route hook or persisted birth route remains, and a saved legacy route must not steer a turn",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_session_routing.py"
+      ]
+    },
+    {
+      "id": "discord-actions",
+      "outcome": "Keep model-facing create/rename thread actions, prefer inspected native actions; upstream archive default accepted, longer duration explicit; no duplicate wrapper",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_discord_actions.py"
+      ]
+    },
+    {
+      "id": "operational-policy",
+      "outcome": "Native manual approvals, disabled automatic skill rewriting/Curator, selected browser privacy and authorization settings; no gateway restart, production tests, data deletion or unapproved migration",
+      "mode": "native-config",
+      "tests": [
+        "tests/forked/meta/test_operational_policy.py"
+      ]
+    },
+    {
+      "id": "local-file-speed",
+      "outcome": "Shell-free bounded local search_files for a real LocalEnvironment through the registered path: argv ripgrep with row, byte, timeout and cancellation bounds and bounded child reaping; identical public result contract and errors; native shell delegation when ripgrep is unavailable and on Windows; retained cached engine resolution and modified-order capability probes; remote and sandbox environments and every mutation, raw-read, validation, atomic write, readback, lint, LSP, BOM and line-ending path stay native and inherited; native local read_file preserved with its kill switch; no schema, tool or serializer change. Ordinary result and error behavior remains identical; cancellation is an explicit interrupted error and output-budget exhaustion is explicitly truncated, never a false empty success.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_local_file_speed.py"
+      ]
+    },
+    {
+      "id": "project-routing",
+      "outcome": "Native channel-to-project binding: gateway.multiplex_profiles with gateway.profile_routes routes a Discord/Slack channel or thread to a profile whose terminal.cwd, trusted project dirs and memory provider follow that profile per turn, thread route winning over its containing channel; native Honcho session key stays thread-local from gateway_session_key; memory.memory_enabled and memory.user_profile_enabled false remove the legacy memory tool from schema and dispatch while provider tools remain. No private memory_scope snapshot, channel_memory_scopes bridge, webhook memory_scope_path or memory-precedence wrapper text remains; recalled-memory precedence is carried by the provider system_prompt_block",
+      "mode": "native-config",
+      "tests": [
+        "tests/forked/meta/test_project_routing.py"
+      ]
+    },
+    {
+      "id": "model-shortcut",
+      "outcome": "hermes-model-shortcut: on the gateway, `!m <alias> <prompt>` from a sender allowed to run /model, in a message that itself created a new thread with no existing session, resolves the named model_aliases entry through the native model-switch pipeline, applies that complete route and the alias reasoning effort to the new session before the turn starts, and runs the prompt as one ordinary user turn; the channel provider override and default route never mix into it. Only model and provider persist, through native session persistence, so after a gateway restart native rehydration restores the model on every path including auto-resume and takes endpoint and credential from one resolution; the alias effort is saved with the alias record and restored on the thread's next ordinary message when the process holds none, and /reasoning or /model in the thread drops it so native choices, including reset, always win. Aliases carrying their own base_url, api_key or key_env are refused because the provider label cannot rebuild them. Anything that is not a brand-new thread, an unknown or unavailable alias, a missing prompt or a slash-leading prompt gets a short reply and runs nothing; the selection is never recorded on a different session. Unauthorized senders fall through to native authorization. The default model and every other session are unchanged. Plugin only: native pre_gateway_dispatch and on_session_start hooks, no core edits; the gateway internals it uses are guarded by the protected test",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_model_shortcut.py"
+      ]
+    },
+    {
+      "id": "model-router",
+      "outcome": "Model router plugin: on the gateway, when plugins.entries.hermes-model-router.settings.enabled is exactly true (default off, read per message so edits apply to the next new session without a restart), the first authorized human message of a new session (no routing row, or one freshly reset by /new) with no existing model override and text not starting with /, !m, [kanban], [SESSION HANDOFF or [IMPORTANT: is classified once by TypeSafe Jev as easy, normal or hard within timeout_seconds using the profile's TYPESAFE_AI_JEV_KEY; a choice below min_confidence and every failure is normal. Easy or hard with a configured tiers alias resolves that model_aliases entry through the native model-switch pipeline, applies its route and reasoning effort to that session before the agent starts, persists only model and provider through native session persistence so native rehydration restores the model after a restart, and posts one notice `Router --> <tier>, <alias>`; aliases with their own base_url, api_key or key_env, and unresolvable aliases, stay normal. Normal changes nothing. The message is never rewritten or dropped, existing sessions and other sessions are unchanged, native /model always wins, and !m stays with hermes-model-shortcut. Plugin only: native pre_gateway_dispatch and on_session_start hooks, no core edits; the gateway internals it uses are guarded by the protected test",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_model_router.py"
+      ]
+    },
+    {
+      "id": "provider-tool-deferral",
+      "outcome": "Carried upstream fix for NousResearch/hermes-agent#110341, upstream PR #124055: memory-provider and context-engine tools that a profile names in the native tools.tool_search.defer list are held out of the request and served through tool_search, tool_describe and tool_call; every deferred call still runs through the native memory-manager or context-engine handler, and the context engine still receives the current-turn messages. The Tool Search catalog lists each deferred tool under its owning memory-provider or context-engine name instead of other. Tools not named in defer keep native behavior and request bytes. A mid-session refresh keeps the request bytes frozen while the deferred catalog and context-engine routing follow the current tools. No new configuration key, plugin change or verifier change; every fenced hunk is byte-identical to the upstream PR. When the pinned upstream contains that PR or an equivalent fix, remove this requirement, its fences, ledger entries and protected test, and adopt upstream",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_provider_tool_deferral.py"
+      ]
+    },
+    {
+      "id": "tool-search-listing-groups",
+      "outcome": "Carried upstream feature, upstream PR NousResearch/hermes-agent#124536: the optional native tools.tool_search.listing_groups list names the Tool Search listing groups that always list their tool names; every other group collapses into one shared Names not listed line and stays reachable through tool_search. listing_max_tokens still applies, and when the list is unset the listing is unchanged. Search, describe and dispatch are unchanged. Every fenced production hunk is byte-identical to the upstream PR; the upstream test class moves to the protected path and the upstream documentation change is not carried. When the pinned upstream contains that PR or an equivalent feature, remove this requirement, its fences, ledger entries and protected test, and adopt upstream",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_tool_search_listing_groups.py"
+      ]
+    },
+    {
+      "id": "discord-thread-archive",
+      "outcome": "Carried upstream feature, equivalent to open upstream PR NousResearch/hermes-agent#81172: the optional discord.thread_auto_archive_duration config key (60, 1440, 4320 or 10080 minutes) sets the auto-archive duration of every thread the Discord gateway creates: mention auto-threads and their seed-message fallback, /thread without an explicit duration, and session or cron handoff threads with their seed-message fallback. Unset keeps upstream 1440; an invalid value logs a warning and uses 1440. An explicit /thread duration still wins and is still validated. The model-facing discord tool keeps its explicit per-call duration. When the pinned upstream contains that PR or an equivalent feature, remove this requirement, its fences, ledger entries and protected test, and adopt upstream",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_discord_thread_archive.py"
+      ]
+    },
+    {
+      "id": "model-alias-reasoning",
+      "outcome": "Carried upstream fix NousResearch/hermes-agent#130378: normal messaging /model switches apply alias reasoning, clear stale session reasoning without an alias level, preserve explicit --reasoning priority and leave --once unchanged. Retire this carry when upstream contains the fix.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_model_alias_reasoning.py"
+      ]
+    },
+    {
+      "id": "deferred-skill-review",
+      "outcome": "Automatic skill review recognizes session-scoped deferred skill_manage in normal and Codex turns, without enabling disabled tools or changing exposed schemas, cadence or dispatch permissions. Temporary carry of upstream PR NousResearch/hermes-agent#131720; retire private code, ownership and protected test when pinned upstream supplies the same fix.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_deferred_skill_review.py"
+      ]
+    },
+    {
+      "id": "slack-outside-channel-reply",
+      "outcome": "A Slack profile restricted by allowed_channels can set outside_channel_reply (config.extra or SLACK_OUTSIDE_CHANNEL_REPLY). A human @-mention of the bot in a channel outside allowed_channels and not in ignored_channels gets that exact text as one threaded reply, at most once per channel and thread per 10 minutes, and no agent turn runs. Unset keeps today's silent behavior. DMs, unmentioned messages and bot authors are unchanged. Lets a support bot redirect requests made outside its support channel to a support form.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_slack_outside_channel_reply.py"
+      ]
+    },
+    {
+      "id": "mark",
+      "outcome": "hermes-thread-mark registers /mark through native PluginContext.register_command (one Discord picker entry, args top|low|wait|repeat|clear) and a native Discord platform handler that answers the /mark interaction ephemerally without gateway message dispatch, so it works while a turn runs. Each word toggles one priority emoji (top \ud83d\udd3a, low \ud83d\udc0c, wait \u23f1\ufe0f, repeat \ud83d\udd01) at the front of the current thread name in fixed order; clear removes all; typed /mark in an idle Discord thread renames through the same routine. The handler swap keeps the auto-registered command payload unchanged; a load after connect upserts only /mark. Discord's per-thread rename rate limit answers at once instead of waiting. No core runtime edits.",
+      "mode": "plugin",
+      "tests": [
+        "tests/forked/meta/test_mark.py"
+      ]
+    },
+    {
+      "id": "redact-phones-toggle",
+      "outcome": "security.redact_phones: false (bridged to HERMES_REDACT_PHONES at hermes_cli.main import) turns off only the E.164 phone mask in agent.redact.redact_sensitive_text; API keys, tokens and every other pattern stay masked. Default true keeps today's behavior. Process-wide: in a multiplex gateway the launch profile decides. Lets a bot that works with customer contacts show their phone numbers.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_redact_phones_toggle.py"
+      ]
+    },
+    {
+      "id": "session-search-cross-profile-reads",
+      "outcome": "session_search.cross_profile_reads: true in a profile's own config.yaml lets that profile, when it runs under a multiplexed gateway or another routed scope, name another profile with profile= or an @session:<profile>/<id> link, as the default profile can. Default false keeps the upstream guard from #87779 for every other profile in the process. Lets the operator's own profiles search each other's sessions while the other profiles in the same gateway stay confined. Upstream replaces it if upstream ships the same per-profile opt-in, with no hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_session_search_cross_profile_reads.py"
+      ]
+    },
+    {
+      "id": "worktree-project-trust",
+      "outcome": "A linked git worktree inherits skills.trusted_project_dirs trust from its main checkout, so project skills under .agents/skills and .hermes/skills load for Kanban cards that run in worktrees of a trusted repo. agent.skill_utils follows the worktree's .git file to <main>/.git/worktrees/<name>/ and accepts it only when git's back-link gitdir file there points to the same worktree; any other shape stays untrusted. Lets Kanban workers find a repository's project skills by skill_query and skill_view. Upstream replaces it if upstream trusts linked worktrees by their main checkout, with no hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_worktree_project_trust.py"
+      ]
+    },
+    {
+      "id": "stopped-turn-no-followup",
+      "outcome": "A gateway turn whose run generation /stop, /new or eviction invalidated while it finished does not drain its pending slot or leftover /steer, so it starts no follow-up under the dead generation; the queued input stays with the adapter and the next turn. Without this check, such a follow-up runs untracked (no later /stop reaches it), holds the session turn lease, and its reply is discarded. Minimal subset of open upstream PR NousResearch/hermes-agent#124648 (issue #124646): only the check before the drain, which covers every observed follow-up. Upstream replaces it when the pinned upstream stops a stale turn from draining its queue, with no hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_stopped_turn_no_followup.py"
+      ]
+    },
+    {
+      "id": "gateway-human-turn-unarchive",
+      "outcome": "A message from a person (not a self-injected internal turn) on a gateway session whose lineage is archived un-archives that lineage, so the session shows in the Hermes app list and `hermes sessions list` again. Closing a Discord thread archives its session with `hermes sessions archive --chat-id`, a deliberate archive that resume and compression never undo, while the next message in that thread resumes the same session. Process completions, cron, wakes and other internal=True turns leave the archive alone. Upstream replaces it when upstream un-archives a deliberately archived gateway session on a new user message, with no hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_gateway_human_turn_unarchive.py"
+      ]
+    },
+    {
+      "id": "skill-review-lesson-policy",
+      "outcome": "The background skill review and the combined review write to a skill only when the session taught something that changes how the next run goes; a session that followed its skills without a correction, a deviation or a new technique writes nothing, and 'Nothing to save.' is the expected answer then, not a missed opportunity. The shared lesson block says where a lesson goes: SKILL.md holds the rules for every run, a topical references/<topic>.md holds deep topic context or what a run taught that the skill did not say, written as the lesson, and a log of the steps a run took is never saved. The upstream prompts say 'Be ACTIVE: most sessions produce at least one skill update', which makes reviews append incident text after most sessions until the most-loaded skills reach the 100,000-character cap. This is an intentional fork policy. Upstream replaces it only if upstream's review prompts drop the always-update pressure with the same write test, with no hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_skill_review_lesson_policy.py"
+      ]
+    }
+  ]
+}

@@ -1259,6 +1259,10 @@ def build_skills_system_prompt(
 
     if safe_worker_enabled() or not host_feature_enabled("skills"):
         return ""
+# FORK-BEGIN skill-interface
+    if available_tools is not None and {"skill_query", "skill_view"} <= available_tools:
+        return "Use skill_query with the current task to discover relevant skills. Use skill_view to load selected instructions and linked files in full. Search does not load instructions."
+# FORK-END skill-interface
     _home_token = None
     if skills_dir_override is not None:
         skills_dir = Path(skills_dir_override)
@@ -1568,8 +1572,10 @@ def load_soul_md(context_length: Optional[int] = None, home_override: Path | Non
         except Exception as e:  # unparseable manifest is still a distribution: fail closed
             logger.debug("Could not read distribution manifest next to %s: %s", soul_path, e)
             user_authored = False
-        return _truncate_content(_scan_context_content(content, "SOUL.md", user_authored=user_authored), "SOUL.md",
-                                 context_length=context_length, read_path=str(soul_path))
+# FORK-BEGIN full-instructions-soul
+        # Human instructions are bounded by available memory and native model capacity, not a character slice.
+        return _scan_context_content(content, "SOUL.md", user_authored=user_authored)
+# FORK-END full-instructions-soul
     except Exception as e:
         logger.debug("Could not read SOUL.md from %s: %s", soul_path, e)
         return None
@@ -1598,9 +1604,13 @@ def _read_context_file(path: Path, root: Optional[Path] = None) -> Optional[str]
 
 
 def _context_section(content: str, label: str, warn_name: str, path: Path, context_length: Optional[int]) -> str:
-    """Threat-scan *content*, render it as ``## <label>``, cap it to the budget (*warn_name* labels warnings)."""
+# FORK-BEGIN full-instructions-section-doc
+    """Threat-scan *content* and render the complete human instruction section."""
+# FORK-END full-instructions-section-doc
     body = f"## {label}\n\n{_scan_context_content(content, label)}"
-    return _truncate_content(body, warn_name, context_length=context_length, read_path=str(path))
+# FORK-BEGIN full-instructions-section
+    return body
+# FORK-END full-instructions-section
 
 
 def _project_root(cwd_path: Path, directory: Optional[Path] = None) -> Path:
@@ -1745,9 +1755,9 @@ def _load_agents_md(cwd_path: Path, context_length: Optional[int] = None) -> str
             sections.append(_context_section(content, label, label, candidate, context_length))
     if len(sections) <= 1:
         return sections[0] if sections else ""
-    # Per-file budgets applied above; also cap the merged chain so a deep monorepo can't multiply the budget.
-    return _truncate_content("\n\n".join(sections), "AGENTS.md (directory chain)", context_length=context_length,
-                             read_path=str(cwd_path.resolve() / "AGENTS.md"))
+# FORK-BEGIN full-instructions-chain
+    return "\n\n".join(sections)
+# FORK-END full-instructions-chain
 
 
 def _load_claude_md(cwd_path: Path, context_length: Optional[int] = None) -> str:
@@ -1766,8 +1776,9 @@ def _load_cursorrules(cwd_path: Path, context_length: Optional[int] = None) -> s
     )
     if not cursorrules_content:
         return ""
-    return _truncate_content(cursorrules_content, ".cursorrules", context_length=context_length,
-                             read_path=str(cwd_path / ".cursorrules"))
+# FORK-BEGIN full-instructions-cursor
+    return cursorrules_content
+# FORK-END full-instructions-cursor
 
 
 def build_context_files_prompt(

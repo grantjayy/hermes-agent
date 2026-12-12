@@ -2078,6 +2078,11 @@ class GatewayTurnMixin(GatewayBackgroundMixin, GatewayTurnPrepareMixin, GatewayT
             result = turn_ctx.result_holder[0]
             adapter = self._delivery_adapter_for(source)
             await self._run_agent_finalize_streaming_tts(turn_ctx, adapter)
+# FORK-BEGIN stopped-turn-no-followup
+            # /stop ended this run while it finished: its queued input belongs to the next turn.
+            if not turn_ctx._run_still_current():
+                return response
+# FORK-END stopped-turn-no-followup
             pending_event, pending = await self._run_agent_drain_pending(
                 result, adapter, source, session_key, run_generation=turn_ctx.run_generation)
             if pending_event or pending:
