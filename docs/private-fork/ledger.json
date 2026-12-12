@@ -308,6 +308,7 @@
         "tools/tool_search_catalog.py#provider-tool-deferral-4",
         "tools/deferral.py#provider-tool-deferral-schema",
         "tools/deferral.py#provider-tool-deferral-2-schema",
+        "tools/deferral.py#provider-tool-deferral-4",
         "apps/docs/content/en/user-guide/features/tool-search.md#provider-tool-deferral"
       ]
     },
@@ -532,6 +533,35 @@
         "agent/background_review.py#skill-review-lesson-policy-skill-close",
         "agent/background_review.py#skill-review-lesson-policy-combined-open"
       ]
+    },
+    {
+      "id": "code-mode-bridge",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_code_mode_bridge.py"
+      ],
+      "brackets": [
+        "tools/code_execution_tool.py#code-mode-bridge",
+        "tools/code_execution_tool.py#code-mode-bridge-stubs",
+        "tools/code_execution_tool.py#code-mode-bridge-generate",
+        "tools/code_execution_tool.py#code-mode-bridge-admission",
+        "tools/code_execution_tool.py#code-mode-bridge-kernel",
+        "tools/code_execution_tool.py#code-mode-bridge-docs",
+        "tools/code_execution_tool.py#code-mode-bridge-schema",
+        "tools/calls.py#code-mode-bridge-scope-import",
+        "tools/calls.py#code-mode-bridge-scope",
+        "tools/calls.py#code-mode-bridge-scope-bind",
+        "tools/code_execution_rpc.py#code-mode-bridge-dispatch",
+        "tools/schemas.py#code-mode-bridge-schema",
+        "hermes_cli/config_defaults.py#code-mode-bridge-config",
+        "apps/docs/content/en/user-guide/features/code-execution.md#code-mode-bridge-docs",
+        "tools/code_execution_tool.py#code-mode-bridge-import",
+        "hermes_cli/config_defaults.py#code-mode-bridge-health",
+        "tools/code_execution_rpc.py#code-mode-bridge-helper",
+        "tools/code_execution_rpc.py#code-mode-bridge-helper-import",
+        "tools/schemas.py#code-mode-bridge-cache",
+        "tools/deferral.py#code-mode-bridge-post-build"
+      ]
     }
   ],
   "files": {
@@ -593,7 +623,8 @@
     "tests/forked/meta/test_worktree_project_trust.py": "worktree-project-trust",
     "tests/forked/meta/test_stopped_turn_no_followup.py": "stopped-turn-no-followup",
     "tests/forked/meta/test_gateway_human_turn_unarchive.py": "gateway-human-turn-unarchive",
-    "tests/forked/meta/test_skill_review_lesson_policy.py": "skill-review-lesson-policy"
+    "tests/forked/meta/test_skill_review_lesson_policy.py": "skill-review-lesson-policy",
+    "tests/forked/meta/test_code_mode_bridge.py": "code-mode-bridge"
   },
   "deletions": {},
   "external": {
@@ -1030,7 +1061,13 @@
     "agent/background_review.py#skill-review-lesson-policy-lesson-layer": "    \"  \u2022 Always-on rules (standing user preferences, gates that apply to every instance of the \"\n    \"task) live in SKILL.md itself, whole. references/ is for depth that is only needed sometimes: \"\n",
     "agent/background_review.py#skill-review-lesson-policy-skill-open": "    \"Review the conversation above and update the skill library. Be ACTIVE \u2014 most sessions produce \"\n    \"at least one skill update, even if small. A pass that does nothing is a missed learning \"\n    \"opportunity, not a neutral outcome.\\n\\n\"\n",
     "agent/background_review.py#skill-review-lesson-policy-skill-close": "    \"'Nothing to save.' is a real option but should NOT be the default. If the session ran \"\n    \"smoothly with no corrections and produced no new technique, just say 'Nothing to save.' and \"\n    \"stop. Otherwise, act.\"\n",
-    "agent/background_review.py#skill-review-lesson-policy-combined-open": "    \"**Skills**: how to do this class of task. Be ACTIVE \u2014 most sessions produce at least one \"\n    \"skill update. A pass that does nothing is a missed learning opportunity, not a neutral \"\n    \"outcome.\\n\\n\"\n"
+    "agent/background_review.py#skill-review-lesson-policy-combined-open": "    \"**Skills**: how to do this class of task. Be ACTIVE \u2014 most sessions produce at least one \"\n    \"skill update. A pass that does nothing is a missed learning opportunity, not a neutral \"\n    \"outcome.\\n\\n\"\n",
+    "tools/code_execution_tool.py#code-mode-bridge-generate": "        for name, (sig, doc, args_expr) in sorted(_TOOL_STUBS.items()) if name in set(enabled_tools)\n",
+    "tools/code_execution_tool.py#code-mode-bridge-kernel": "        sandbox_tools=frozenset(_sandbox_tools_for(enabled_tools)),\n",
+    "tools/code_execution_tool.py#code-mode-bridge-schema": "    tool_lines = \"\\n\".join(doc for name, doc in _TOOL_DOC_LINES if name in enabled_sandbox_tools)\n",
+    "tools/calls.py#code-mode-bridge-scope-bind": "    with _approval_observability(ids):\n",
+    "tools/code_execution_rpc.py#code-mode-bridge-dispatch": "        result = tool_calls.handle_function_call(tool_name, tool_args, task_id=task_id, **identity)\n",
+    "tools/schemas.py#code-mode-bridge-cache": "    return list(cached)\n"
   },
   "bracket_owners": {
     "tests/gateway/test_session_hygiene.py#gateway-human-turn-unarchive-hygiene-reads": "gateway-human-turn-unarchive",
@@ -1163,6 +1200,26 @@
     "agent/background_review.py#skill-review-lesson-policy-lesson-layer": "skill-review-lesson-policy",
     "agent/background_review.py#skill-review-lesson-policy-skill-open": "skill-review-lesson-policy",
     "agent/background_review.py#skill-review-lesson-policy-skill-close": "skill-review-lesson-policy",
-    "agent/background_review.py#skill-review-lesson-policy-combined-open": "skill-review-lesson-policy"
+    "agent/background_review.py#skill-review-lesson-policy-combined-open": "skill-review-lesson-policy",
+    "tools/deferral.py#provider-tool-deferral-4": "provider-tool-deferral",
+    "tools/code_execution_tool.py#code-mode-bridge-stubs": "code-mode-bridge",
+    "tools/code_execution_tool.py#code-mode-bridge-generate": "code-mode-bridge",
+    "tools/code_execution_tool.py#code-mode-bridge-admission": "code-mode-bridge",
+    "tools/code_execution_tool.py#code-mode-bridge-kernel": "code-mode-bridge",
+    "tools/code_execution_tool.py#code-mode-bridge-docs": "code-mode-bridge",
+    "tools/code_execution_tool.py#code-mode-bridge-schema": "code-mode-bridge",
+    "tools/calls.py#code-mode-bridge-scope-import": "code-mode-bridge",
+    "tools/calls.py#code-mode-bridge-scope": "code-mode-bridge",
+    "tools/calls.py#code-mode-bridge-scope-bind": "code-mode-bridge",
+    "tools/code_execution_rpc.py#code-mode-bridge-dispatch": "code-mode-bridge",
+    "tools/schemas.py#code-mode-bridge-schema": "code-mode-bridge",
+    "hermes_cli/config_defaults.py#code-mode-bridge-config": "code-mode-bridge",
+    "apps/docs/content/en/user-guide/features/code-execution.md#code-mode-bridge-docs": "code-mode-bridge",
+    "tools/code_execution_tool.py#code-mode-bridge-import": "code-mode-bridge",
+    "hermes_cli/config_defaults.py#code-mode-bridge-health": "code-mode-bridge",
+    "tools/code_execution_rpc.py#code-mode-bridge-helper": "code-mode-bridge",
+    "tools/code_execution_rpc.py#code-mode-bridge-helper-import": "code-mode-bridge",
+    "tools/schemas.py#code-mode-bridge-cache": "code-mode-bridge",
+    "tools/deferral.py#code-mode-bridge-post-build": "code-mode-bridge"
   }
 }

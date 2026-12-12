@@ -916,10 +916,19 @@ def defer_post_build_tools(tool_defs: list[dict[str, Any]], *,
     assembly = assemble_tool_defs(
         kept + registry_deferred + deferred,
         context_length=_resolve_active_context_length(), config=config)
+# FORK-END provider-tool-deferral
+# FORK-BEGIN code-mode-bridge-post-build
+    # This assembly can add the bridge when the registry assembly did not (only post-build tools are
+    # deferred), so execute_code's description is fitted to the final list here as well.
+    # health: allow PLC0415 -- lazy like tools.schemas: a module-top import would register execute_code ahead of discovery order
+    from tools.code_execution_tool import with_execute_code_bridge_docs
+    assembly.tool_defs = with_execute_code_bridge_docs(assembly.tool_defs, lambda: {_fn(td).get("name", "") for td in raw})
+# FORK-END code-mode-bridge-post-build
+# FORK-BEGIN provider-tool-deferral-4
     return assembly.tool_defs, deferred
 
 
-# FORK-END provider-tool-deferral
+# FORK-END provider-tool-deferral-4
 def out_of_scope_reason(name: str) -> Optional[str]:
     """Fail-fast reason for a registered session-gated GUI tool outside this session's
     scope (#120413). The generic scope block ("not available ... Use tool_search") sends
