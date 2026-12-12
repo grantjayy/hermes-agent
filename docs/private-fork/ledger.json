@@ -549,6 +549,17 @@
         "tools/schemas.py#code-mode-bridge-cache",
         "tools/deferral.py#code-mode-bridge-post-build"
       ]
+    },
+    {
+      "id": "compaction-live-wake-inflight",
+      "status": "implemented",
+      "paths": [
+        "tests/forked/meta/test_compaction_live_wake_inflight.py"
+      ],
+      "brackets": [
+        "agent/context_compressor.py#compaction-live-wake-inflight",
+        "agent/context_compressor.py#compaction-live-wake-inflight-scan"
+      ]
     }
   ],
   "files": {
@@ -607,7 +618,8 @@
     "tests/forked/meta/test_stopped_turn_no_followup.py": "stopped-turn-no-followup",
     "tests/forked/meta/test_gateway_human_turn_unarchive.py": "gateway-human-turn-unarchive",
     "tests/forked/meta/test_skill_review_lesson_policy.py": "skill-review-lesson-policy",
-    "tests/forked/meta/test_code_mode_bridge.py": "code-mode-bridge"
+    "tests/forked/meta/test_code_mode_bridge.py": "code-mode-bridge",
+    "tests/forked/meta/test_compaction_live_wake_inflight.py": "compaction-live-wake-inflight"
   },
   "deletions": {},
   "external": {
@@ -1157,6 +1169,7 @@
     "tools/code_execution_rpc.py#code-mode-bridge-helper": "code-mode-bridge",
     "tools/code_execution_rpc.py#code-mode-bridge-helper-import": "code-mode-bridge",
     "tools/schemas.py#code-mode-bridge-cache": "code-mode-bridge",
-    "tools/deferral.py#code-mode-bridge-post-build": "code-mode-bridge"
+    "tools/deferral.py#code-mode-bridge-post-build": "code-mode-bridge",
+    "agent/context_compressor.py#compaction-live-wake-inflight-scan": "compaction-live-wake-inflight"
   }
 }

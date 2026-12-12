@@ -321,6 +321,14 @@
       "tests": [
         "tests/forked/meta/test_code_mode_bridge.py"
       ]
+    },
+    {
+      "id": "compaction-live-wake-inflight",
+      "outcome": "When context compaction fires while the agent is still working on a turn that a machinery notification started (display_kind internal_notification, process_complete or async_delegation_complete), the in-flight restatement after the handoff restates that live notification, not an older user row, an older notification, or an older summary carrier's merged replay. Only the newest real user row qualifies, so a newer human message still wins, older notifications stay excluded, and synthetic scaffolding rows such as the post-compaction todo snapshot never count as the newest row. Backport of open upstream PR NousResearch/hermes-agent#154683. Upstream replaces it when the pinned upstream restates a live machinery wake as the in-flight task, with no hybrid.",
+      "mode": "core",
+      "tests": [
+        "tests/forked/meta/test_compaction_live_wake_inflight.py"
+      ]
     }
   ]
 }
