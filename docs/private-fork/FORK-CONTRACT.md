@@ -109,10 +109,8 @@ python scripts/fork_verify.py release --reviewed-ref REVIEWED_FULL_COMMIT_SHA \
 ```
 
 Both commands need `--fork-resource-root DIR`. Without it, every call of the
-coding-harness and Parakeet suites fails, and so does `test_exit`. DIR holds:
+Parakeet suite fails, and so does `test_exit`. DIR holds:
 
-- `gjc-sdk/`: the coding-harness SDK checkout, at the commit that the harness plugin's
-  `sdk-pin.json` names.
 - The Parakeet test inputs: `speech-0.wav`, `speech-1.wav`, `multi.wav`, and `model/`
   with the local Parakeet model files.
 
@@ -121,9 +119,8 @@ every ledger plugin (see Selected discovery). Without it, the configured-plugin 
 dependency checks stay `not_checked`. With a subset, they are `incomplete` at best.
 Either way release fails. Foundation does not need it.
 
-The documented gate passes a 900-second file budget because the protected harness file
-has taken about 490 seconds, beyond the runner's native 300-second default. This changes
-no SDK startup deadline, assertion, test selector, requirement or release predicate.
+The documented gate passes a 900-second file budget, above the runner's native 300-second
+default. This changes no assertion, test selector, requirement or release predicate.
 
 The release command always checks ownership, protected tests, preflight and the
 canonical `scripts/run_tests.sh` runner over `tests/forked/meta/` plus all protected
@@ -226,8 +223,7 @@ Then each verified repository runs every owned `tests/test_*.py` and nested owne
 file from its staged copy under that repository's `test_python`. Owned
 `--scratch-directory` comes before `--`; worker, retry and timeout controls are kept.
 After `--` come `-p no:cacheprovider`, a per-call `--junitxml`, `--confcutdir` for a
-nested suite, and only that repository's inputs. Harness suites get `--gjc-sdk-root
-RESOURCES/gjc-sdk` and a unique `--gjc-evidence-directory`. Parakeet suites get
+nested suite, and only that repository's inputs. Parakeet suites get
 `--parakeet-resources RESOURCES`, a unique `--parakeet-receipt` and
 `--parakeet-runtime-python` equal to its `test_python`. A missing input fails that
 call; nothing is skipped. Any failed call, missing suite or changed staged byte fails
@@ -247,7 +243,7 @@ its probe receipt, the selectors, the resolved files and each file's counts, apa
 error or expected failure; the only accepted host skip is the tests/conftest.py OS gate
 for another host, counted as `platform_skipped`.
 
-Three ledger plugins are private repositories. Both gate commands need the maintainer's
+Two ledger plugins are private repositories. Both gate commands need the maintainer's
 checkouts of all ledger plugins, because `--fork-plugins` must name each one. A contributor without them runs the structure check and the tests under
 `tests/forked/meta/` that need no private plugin. One manifest names every ledger plugin,
 so these are the tests that stage no plugin. Name the test files for your change, for
@@ -258,9 +254,9 @@ python -c "import json, pathlib, sys; from scripts.fork_verify import verify_str
 scripts/run_tests.sh tests/forked/meta/test_redact_phones_toggle.py
 ```
 
-The structure check passes when it prints `"structural_ok": true`. These 11 files stage
+The structure check passes when it prints `"structural_ok": true`. These 10 files stage
 plugins, so only the maintainer's gate runs them: `test_browser_credentials.py`,
-`test_harnesses.py`, `test_mark.py`, `test_model_router.py`, `test_model_shortcut.py`,
+`test_mark.py`, `test_model_router.py`, `test_model_shortcut.py`,
 `test_parakeet.py`, `test_project_routing.py`, `test_reports.py`,
 `test_research_sources.py`, `test_retrieval.py` and `test_skills.py`.
 

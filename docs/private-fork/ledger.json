@@ -113,19 +113,6 @@
       "brackets": []
     },
     {
-      "id": "harnesses",
-      "status": "implemented",
-      "paths": [
-        "hermes_cli/plugin_caller.py",
-        "tests/forked/harness_worker_fixture.py",
-        "tests/forked/meta/test_harnesses.py",
-        "tests/forked/gjc_provider_fixture.py"
-      ],
-      "brackets": [
-        "hermes_cli/plugins_context.py#harnesses"
-      ]
-    },
-    {
       "id": "local-file-speed",
       "status": "implemented",
       "paths": [
@@ -570,9 +557,6 @@
     "tests/forked/meta/test_reports.py": "reports",
     "tests/forked/meta/test_mark.py": "mark",
     "tests/forked/meta/test_browser_credentials.py": "browser-credentials",
-    "tests/forked/harness_worker_fixture.py": "harnesses",
-    "hermes_cli/plugin_caller.py": "harnesses",
-    "tests/forked/meta/test_harnesses.py": "harnesses",
     "tests/forked/meta/test_parakeet.py": "parakeet",
     "tests/forked/meta/test_research_sources.py": "research-sources",
     "scripts/fork_verify.py": "foundation",
@@ -601,7 +585,6 @@
     "agent/retrieval_query.py": "retrieval",
     "tests/forked/meta/test_retrieval.py": "retrieval",
     "tests/forked/meta/test_project_routing.py": "project-routing",
-    "tests/forked/gjc_provider_fixture.py": "harnesses",
     "tests/forked/meta/test_model_shortcut.py": "model-shortcut",
     "tests/forked/meta/test_model_router.py": "model-router",
     "tests/forked/meta/test_provider_tool_deferral.py": "provider-tool-deferral",
@@ -655,53 +638,6 @@
       "tools": [
         "browser_create_login",
         "browser_fill_login"
-      ]
-    },
-    "hermes-coding-harnesses": {
-      "base": "bde4b1f7c3a7877c481dd6b8137a8a7960061ce2",
-      "requirement": "harnesses",
-      "files": [
-        ".gitignore",
-        "README.md",
-        "__init__.py",
-        "binary.py",
-        "claude.py",
-        "gjc.py",
-        "gjc_schemas.py",
-        "migrations/copy_harness_state.py",
-        "plugin.yaml",
-        "previews.py",
-        "receipts.py",
-        "requirements.txt",
-        "results.py",
-        "schemas.py",
-        "sdk-pin.json",
-        "sdk_adapter.ts",
-        "tests/conftest.py",
-        "tests/gjc_provider_fixture.py",
-        "tests/harness_worker_fixture.py",
-        "tests/pytest.ini",
-        "tests/requirements-test.txt",
-        "tests/test_gjc_cancel.py",
-        "tests/test_harnesses.py",
-        "tests/test_proxy_environment.py",
-        "tests/test_state_copy.py",
-        "tests/test_state_migration.py"
-      ],
-      "tools": [
-        "claude_run",
-        "claude_sessions",
-        "claude_status",
-        "claude_send",
-        "claude_cancel",
-        "claude_result",
-        "harness_wait",
-        "gjc_run",
-        "gjc_sessions",
-        "gjc_status",
-        "gjc_send",
-        "gjc_cancel",
-        "gjc_result"
       ]
     },
     "hermes-honcho-memory": {

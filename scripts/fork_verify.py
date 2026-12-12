@@ -1003,7 +1003,6 @@ def required_outcome(
 # Plugin-specific suite inputs, keyed by neutral repository id. Every other suite
 # receives none of these flags. A missing input fails that invocation explicitly.
 SUITE_INPUTS = {
-    "hermes-coding-harnesses": "harness",
     "hermes-parakeet-transcription": "parakeet",
 }
 
@@ -1031,12 +1030,6 @@ def suite_arguments(
         return arguments
     if resource is None:
         raise ValueError(f"{name} suite needs --fork-resource-root")
-    if kind == "harness":
-        sdk = resource / "gjc-sdk"
-        if not sdk.is_dir():
-            raise ValueError(f"{name} suite needs --fork-resource-root input gjc-sdk")
-        (call / "gjc").mkdir()
-        return [*arguments, "--gjc-sdk-root=" + str(sdk), "--gjc-evidence-directory=" + str(call / "gjc")]
     return [
         *arguments,
         "--parakeet-resources=" + str(resource),
@@ -1146,7 +1139,7 @@ try:
 except Exception as exc:
  discovery={'status':'failed','reason':type(exc).__name__}
  errors.append('empty-config discovery failed: '+type(exc).__name__)
-executables={name:bool(shutil.which(name)) for name in ('git','bash','gjc','claude','ffmpeg')}
+executables={name:bool(shutil.which(name)) for name in ('git','bash','claude','ffmpeg')}
 validation={
  'empty_config_discovery':discovery,
  'configured_plugins':{'status':'not_checked','reason':'Only disposable empty-config discovery is supported; installed configured plugins are not validated.'},
