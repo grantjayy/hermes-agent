@@ -107,14 +107,6 @@
       ]
     },
     {
-      "id": "harnesses",
-      "outcome": "Six GJC and six Claude tools with separate modules and shared owner-safe caller/wait; reconcile without resubmission, results, cancellation and correct completion wake; no second orchestrator",
-      "mode": "plugin",
-      "tests": [
-        "tests/forked/meta/test_harnesses.py"
-      ]
-    },
-    {
       "id": "browser-credentials",
       "outcome": "browser_create_login and browser_fill_login through verified browser adapter; same-origin enforcement and secret-redacted results",
       "mode": "plugin",
