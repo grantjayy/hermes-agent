@@ -28,6 +28,41 @@ print(summary)
 ```
 
 **Available tools inside scripts:** `web_search`, `web_extract`, `read_file`, `write_file`, `search_files`, `patch`, `terminal` (foreground only).
+<!-- FORK-BEGIN code-mode-bridge-docs -->
+
+### Tool Search helpers (opt-in)
+
+When [Tool Search](./tool-search.md) defers tools, a script can also find and call them, so it can fetch and filter in Python without a model turn between steps. This is off by default. Turn on each helper by name with `code_execution.extra_allowed_tools`:
+
+```yaml
+code_execution:
+  extra_allowed_tools: [tool_search, tool_describe, tool_call]   # default: []
+```
+
+- `tool_search(queries, limit=None)` returns `{"results": [{"query", "matches": [name, ...]}], "tools": {name: {"description", "required", ...}}}`.
+- `tool_describe(names)` returns `{"tools": {name: {"description", "parameters"}}}`, with unknown names in `not_found`.
+- `tool_call(name, arguments=None)` runs one deferred tool and returns that tool's own result. Call it once per tool; there is no batch form. Two exceptions to "the tool's own result":
+  - A connector tool (`connectors__<connector>__<tool>`) returns the connector envelope `{"results": [{"index", "name", "response"}], "success_count", "error_count", "total_count"}`. A failed connector call carries `"error": {"code", "message", ...}` in place of `"response"`.
+  - A refused call returns `{"error": "..."}`. Reasons include a tool outside the session, a plugin or approval block, the cell's `max_tool_calls` budget, and a tool that returns an image, which a script cannot receive.
+
+```python
+from hermes_tools import tool_search, tool_call
+
+name = tool_search(["github list issues"])["results"][0]["matches"][0]
+issues = tool_call(name, {"repo": "owner/repo"})
+print([i["title"] for i in issues.get("issues", []) if "bug" in i.get("labels", [])])
+```
+
+Limits:
+
+- Only these three names are eligible. Any other name, or a value that is not a list, is ignored with a warning in the log.
+- A helper is importable only when the session itself has that Tool Search tool. When Tool Search is off, or it defers nothing and the session has no Connections, the helpers are absent and the `execute_code` description does not list them. With Connections granted, the bridge, and so the helpers, can be active with no deferred local tool.
+- Helpers search and call inside the session's own toolsets. This catalog is narrower than the session's direct `tool_search`: memory-provider and context-engine tools that the agent defers are not in it, and tools that only the agent loop can run (for example `todo_list` or `session_search`) can show up in search results but return an error from `tool_call`.
+- A nested helper call is reported like the same call made directly. It runs the real tool's hooks, middleware and approvals, and fires its own `post_tool_call` with the call id `<execute_code call id>#<n>` and the outer API request id. Each helper call counts as one call against `max_tool_calls` (default 50).
+- The turn's tool-loop guard sees the whole cell as one `execute_code` call, as it does for the seven tools above. It does not see the calls inside the cell. Inside a cell, the limit on repeats is `max_tool_calls`, not the loop guard. A script can spend the entire budget on one repeated call. Use Python helpers for reads and the top-level `tool_call` for writes. The direct loop guard can stop repeated calls with unchanged results, but it does not prevent duplicate writes. For example, a tool that returns a new receipt each time can send or post more than once.
+- Only the local session kernel imports the helpers. Remote terminal backends keep the seven tools above.
+- When a different import fails in a cell with the helpers on, the failure hint can still list only the seven tools above.
+<!-- FORK-END code-mode-bridge-docs -->
 
 ## When the Agent Uses This
 

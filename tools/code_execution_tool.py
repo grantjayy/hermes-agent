@@ -33,6 +33,11 @@ from tools.code_execution_env import _child_cwd_ladder, _resolve_child_cwd, _res
 from tools.code_execution_rpc import (
     _execute_checked, _private_dirs_cmd, _remote_write, _rpc_poll_loop, tool_errors_since,
 )
+# FORK-BEGIN code-mode-bridge-import
+from collections.abc import Callable
+
+from tools import calls as tool_calls
+# FORK-END code-mode-bridge-import
 from tools.results import head_tail_split, truncation_notice
 
 logger = logging.getLogger(__name__)
@@ -41,6 +46,11 @@ logger = logging.getLogger(__name__)
 SANDBOX_ALLOWED_TOOLS = frozenset([
     "web_search", "web_extract", "read_file", "write_file", "search_files", "patch", "terminal",
 ])
+# FORK-BEGIN code-mode-bridge
+# The only names code_execution.extra_allowed_tools may add (NousResearch/hermes-agent PR 162401):
+# the Tool Search bridge, imported only by the local session kernel.
+_EXTRA_ELIGIBLE_TOOLS = frozenset({"tool_search", "tool_describe", "tool_call"})
+# FORK-END code-mode-bridge
 
 # Resource limit defaults (overridable via config.yaml → code_execution.*)
 DEFAULT_TIMEOUT = 300        # 5 minutes
@@ -147,6 +157,21 @@ _TOOL_STUBS = {
         '"""Run a shell command (foreground only). Returns dict with "output" and "exit_code"."""',
         '{"command": command, "timeout": timeout, "workdir": workdir}'),
 }
+# FORK-BEGIN code-mode-bridge-stubs
+# tool_call takes one tool per call because the bridge refuses a multi-entry batch of local tools
+# (tools.deferral.local_batch_error). limit=None keeps tools.tool_search.search_default_limit.
+_BRIDGE_STUBS = {
+    "tool_search": ("queries: list, limit: int = None",
+        '"""Search this session\'s deferred tools by capability keywords (one query per capability). Returns dict with "results" (per query: "query" and "matches", a list of tool names) and "tools" (name -> {"description", "required", ...})."""',
+        '{"queries": queries, "limit": limit}'),
+    "tool_describe": ("names: list",
+        '"""Load schemas for exact tool names. Returns dict with "tools" (name -> {"description", "parameters"}); unknown names come back in "not_found"."""',
+        '{"names": names}'),
+    "tool_call": ("name: str, arguments: dict = None",
+        '"""Run ONE deferred tool by exact name; approvals and hooks apply as usual. Returns that tool\'s own result, except a connector tool (connectors__*), which returns {"results": [{"index", "name", "response" | "error": {"code", "message"}}], "success_count", "error_count", "total_count"}. A refused call (out of scope, blocked by policy, over the cell\'s call budget, an image result) returns {"error": ...}."""',
+        '{"calls": [{"name": name, "arguments": arguments or {}}]}'),
+}
+# FORK-END code-mode-bridge-stubs
 
 
 def _missing_hermes_tools_import_hint(m, enabled_tools) -> str:
@@ -204,7 +229,9 @@ def generate_hermes_tools_module(enabled_tools: list[str],
     header = _FILE_TRANSPORT_HEADER if transport == "file" else _UDS_TRANSPORT_HEADER
     return header + "\n".join(
         f"def {name}({sig}):\n    {doc}\n    return _call({name!r}, {args_expr})\n"
-        for name, (sig, doc, args_expr) in sorted(_TOOL_STUBS.items()) if name in set(enabled_tools)
+# FORK-BEGIN code-mode-bridge-generate
+        for name, (sig, doc, args_expr) in sorted({**_TOOL_STUBS, **_BRIDGE_STUBS}.items()) if name in set(enabled_tools)
+# FORK-END code-mode-bridge-generate
     )
 
 
@@ -604,6 +631,61 @@ def _sandbox_tools_for(enabled_tools: Optional[list[str]]) -> frozenset:
     if enabled_tools is None:
         return SANDBOX_ALLOWED_TOOLS
     return frozenset(SANDBOX_ALLOWED_TOOLS & set(enabled_tools))
+# FORK-BEGIN code-mode-bridge-admission
+
+
+def _configured_bridge_tools() -> frozenset:
+    """Eligible names in ``code_execution.extra_allowed_tools``. A non-list value or an ineligible
+    name is ignored with a warning, never treated as a wider grant. The warning never repeats the
+    rejected value: config loading has already expanded ``${VAR}`` references, so it can be a secret."""
+    raw = _load_config().get("extra_allowed_tools", [])
+    eligible = ", ".join(sorted(_EXTRA_ELIGIBLE_TOOLS))
+    if not isinstance(raw, list):
+        logger.warning("Ignoring code_execution.extra_allowed_tools: expected a list of tool names (eligible: %s)",
+                       eligible)
+        return frozenset()
+    names = {str(n) for n in raw}
+    if names - _EXTRA_ELIGIBLE_TOOLS:
+        logger.warning("Ignoring ineligible entries in code_execution.extra_allowed_tools (eligible: %s)", eligible)
+    return frozenset(names & _EXTRA_ELIGIBLE_TOOLS)
+
+
+def _kernel_bridge_tools(enabled_tools: Optional[list[str]]) -> frozenset:
+    """Bridge helpers this cell's local kernel may import: configured, present in the session's own
+    tool list, and only under the toolset scope the calling session recorded (tools.calls), so a
+    helper never searches or calls outside that session's catalog."""
+    if enabled_tools is None or tool_calls.sandbox_bridge_scope() is None:
+        return frozenset()
+    return _configured_bridge_tools() & frozenset(enabled_tools)
+
+
+def with_execute_code_bridge_docs(tool_defs: list[dict[str, Any]],
+                                  pre_assembly_names: Callable[[], AbstractSet[str]]) -> list[dict[str, Any]]:
+    """execute_code's description for a finished tool list: it lists exactly the bridge helpers the
+    local kernel will import (configured, in this list, local backend). The per-session rewrite
+    (tools.schemas._rewrite_execute_code) runs before Tool Search assembly adds the bridge, so this
+    runs after each assembly (registry and post-build) and on every memoized list, whose cache key
+    does not carry the terminal backend. It rebuilds the description either way, so a list cached
+    for one backend is right for the other. ``pre_assembly_names`` gives the names the per-session
+    rewrite saw; it is read only when a rebuild is needed."""
+    names = {td["function"]["name"] for td in tool_defs}
+    if "execute_code" not in names or not names & _EXTRA_ELIGIBLE_TOOLS:
+        return tool_defs
+    bridge = _configured_bridge_tools() & names
+    # health: allow PLC0415 -- lazy like execute_code(): a module-top import would load terminal_tool during tool discovery, ahead of its _TOOL_MODULES slot
+    from terminal_backends.hosted_scope import hosted_scope
+    # A hosted list is cached apart (tools.schemas._tool_defs_cache_key) and never lists the helpers.
+    if not bridge or hosted_scope() is not None:
+        return tool_defs
+    # health: allow PLC0415 -- same reason as the hosted_scope import above
+    from tools.terminal_tool import _get_env_config
+    # Same routing as execute_code(): only a local backend runs the kernel that imports these
+    # helpers; remote backends keep the seven-tool module.
+    helpers = bridge if _get_env_config()["env_type"] == "local" else frozenset()
+    schema = build_execute_code_schema((SANDBOX_ALLOWED_TOOLS & pre_assembly_names()) | helpers,
+                                       mode=_get_execution_mode())
+    return [{**td, "function": schema} if td["function"]["name"] == "execute_code" else td for td in tool_defs]
+# FORK-END code-mode-bridge-admission
 
 
 def _run_remote_per_call(env, env_type: str, code: str, effective_task_id: str,
@@ -805,7 +887,9 @@ def execute_code(
     return record_execution_backend("code", "local", execute_in_session_kernel(
         code, task_id=task_id or "", mode=_mode, child_python=_resolve_child_python(_mode),
         child_cwd=_child_cwd, missing_cwd=_missing_cwd,
-        sandbox_tools=frozenset(_sandbox_tools_for(enabled_tools)),
+# FORK-BEGIN code-mode-bridge-kernel
+        sandbox_tools=frozenset(_sandbox_tools_for(enabled_tools) | _kernel_bridge_tools(enabled_tools)),
+# FORK-END code-mode-bridge-kernel
         timeout=_cfg.get("timeout", DEFAULT_TIMEOUT),
         max_tool_calls=_cfg.get("max_tool_calls", DEFAULT_MAX_TOOL_CALLS),
         reset=bool(reset), is_interrupted=_is_interrupted,
@@ -863,6 +947,20 @@ _TOOL_DOC_LINES = [
     ("terminal", "  terminal(command: str, timeout=None, workdir=None)\n"
      "    Foreground only (no background/pty). Returns {\"output\": \"...\", \"exit_code\": N}"),
 ]
+# FORK-BEGIN code-mode-bridge-docs
+# Shapes match tools.deferral.dispatch_tool_search / dispatch_tool_describe on this base.
+_BRIDGE_DOC_LINES = [
+    ("tool_search", "  tool_search(queries: list[str], limit: int = None)\n"
+     "    Searches this session's deferred tools, one keyword query per capability. Returns "
+     "{\"results\": [{\"query\", \"matches\": [name, ...]}], \"tools\": {name: {\"description\", \"required\", ...}}}"),
+    ("tool_describe", "  tool_describe(names: list[str])\n"
+     "    Returns {\"tools\": {name: {\"description\", \"parameters\"}}}; unknown names come back in \"not_found\""),
+    ("tool_call", "  tool_call(name: str, arguments: dict = None)\n"
+     "    Runs ONE deferred tool (approvals and hooks apply; one tool call each) and returns that tool's own result.\n"
+     "    A connector tool (connectors__*) returns {\"results\": [{\"index\", \"name\", \"response\" | \"error\": "
+     "{\"code\", \"message\"}}], \"success_count\", \"error_count\", \"total_count\"}. A refused call returns {\"error\": ...}"),
+]
+# FORK-END code-mode-bridge-docs
 
 
 def build_execute_code_schema(enabled_sandbox_tools: AbstractSet[str] | None = None,
@@ -873,7 +971,9 @@ def build_execute_code_schema(enabled_sandbox_tools: AbstractSet[str] | None = N
         enabled_sandbox_tools = SANDBOX_ALLOWED_TOOLS
     if mode is None:
         mode = _get_execution_mode()
-    tool_lines = "\n".join(doc for name, doc in _TOOL_DOC_LINES if name in enabled_sandbox_tools)
+# FORK-BEGIN code-mode-bridge-schema
+    tool_lines = "\n".join(doc for name, doc in _TOOL_DOC_LINES + _BRIDGE_DOC_LINES if name in enabled_sandbox_tools)
+# FORK-END code-mode-bridge-schema
     if mode == "strict":
         cwd_note = (
             "Scripts run in their own temp dir, not the session's CWD — pass "
